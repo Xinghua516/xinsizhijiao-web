@@ -1,0 +1,36 @@
+name: xinsizhijiao
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: xinsizhijiao:local
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "4173"
+      STATIC_ROOT: /app/dist
+      KNOWLEDGE_RESOURCE_ROOT: /knowledge
+      KNOWLEDGE_CATALOG_PATH: /knowledge/data/knowledge/public-catalog.json
+      KNOWLEDGE_SEARCH_INDEX_PATH: /knowledge/data/knowledge/public-search-index.json
+    ports:
+      - "${APP_PORT:-4173}:4173"
+    # 云端 AI 密钥建议使用 Docker secret，而不是写入 env_file：
+    # secrets:
+    #   - minimax_api_key
+    # environment:
+    #   MINIMAX_API_KEY_FILE: /run/secrets/minimax_api_key
+    volumes:
+      - type: bind
+        source: "${KNOWLEDGE_HOST_PATH:?请设置 KNOWLEDGE_HOST_PATH 为共享知识资源根的绝对路径}"
+        target: /knowledge
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true

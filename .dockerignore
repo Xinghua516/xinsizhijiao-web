@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.git/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+Thumbs.DB
+__pycache__/
+*.py[cod]
+.venv/
+backups/
+motions/
+archive/
+data/uploads/
+data/media/
+data/knowledge/raw/
+
+# Local AI credentials (never copy into images)
+.secrets/

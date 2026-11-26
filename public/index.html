@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>新思智教 · 高校思政课程平台</title>
+<link rel="stylesheet" href="assets/style.css">
+<link rel="stylesheet" href="assets/vendor/tom-select.css">
+<link rel="stylesheet" href="assets/vendor/leaflet.css">
+<link rel="stylesheet" href="assets/workspace.css">
+<link rel="icon" type="image/svg+xml" href="assets/mark.svg">
+</head>
+<body>
+  <div id="authRoot" hidden></div>
+  <main id="entryStatus" class="entry-status"><div class="loading-view" role="status"><span class="loading-indicator" aria-hidden="true"></span><p>正在连接课程平台</p></div></main>
+  <noscript>请启用 JavaScript 后访问新思智教。</noscript>
+  <div id="workspace" class="workspace" hidden>
+    <div class="workspace-frame">
+      <a class="skip-link" href="#main">跳到主要内容</a>
+      <button type="button" class="nav-scrim" id="navScrim" tabindex="-1" aria-hidden="true" hidden></button>
+      <aside class="sidebar" id="sidebar" aria-label="工作区">
+        <div class="sidebar-brand">
+          <span class="brand-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14M3 4h6a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H3ZM21 4h-6a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h6Z"/><path d="M6 9h3m6 0h3M6 13h3m6 0h3"/></svg></span>
+          <div class="brand-text"><strong class="brand-name">新思智教</strong><span class="brand-sub">高校思政课程平台</span></div>
+          <button type="button" class="nav-close icon-btn" id="navClose" aria-label="关闭导航">×</button>
+        </div>
+        <div class="course-badge" id="courseBadge">
+          <span class="cb-info"><span class="cb-label-row"><span class="cb-dot" aria-hidden="true"></span><label class="cb-label" for="currentCourseId">当前课程</label></span><select id="currentCourseId" class="cb-name" aria-label="选择当前课程" onchange="switchCurrentCourse(this.value)"><option value="">未选择课程</option></select></span>
+        </div>
+        <nav id="navMenu" aria-label="主导航"></nav>
+        <button type="button" class="sidebar-foot" onclick="showSettings()">
+          <span class="sf-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></span>
+          <span class="sf-title">账号设置</span>
+        </button>
+      </aside>
+      <div class="work-area">
+        <header class="topbar" id="workspaceHeader">
+          <button type="button" class="nav-toggle icon-btn" id="navToggle" aria-label="打开导航" aria-controls="sidebar" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+          <div class="work-crumb"><span id="workspaceRole"></span><span class="crumb-divider" aria-hidden="true">/</span><span id="workspacePage"></span></div>
+          <div class="topbar-right">
+            <button type="button" class="icon-btn workspace-help" aria-label="使用帮助" title="使用帮助" onclick="showHelp()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.3 1.7c-1 .7-1.8 1.2-1.8 2.8M12 17h.01"/></svg></button>
+            <button type="button" id="notificationBtn" class="icon-btn" aria-label="通知" title="通知" onclick="showNotifications()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg><span id="notificationBadge" class="notification-badge" hidden>0</span></button>
+            <button type="button" class="user-chip" id="userChip" aria-label="账户与权限" aria-controls="userMenu" aria-expanded="false">
+              <span class="avatar" id="userAvatar" aria-hidden="true"></span>
+              <span class="user-meta"><span class="user-name" id="userName"></span><span class="user-role" id="userRole"></span></span><span class="user-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+            </button>
+            <div class="user-menu" id="userMenu">
+              <div class="um-head"><b id="umName"></b><span id="umEmail"></span></div>
+              <button type="button" onclick="showPerm()">查看数据权限</button>
+              <button type="button" onclick="doLogout(this)">退出登录</button>
+            </div>
+          </div>
+        </header>
+        <main class="main" id="main" tabindex="-1"></main>
+      </div>
+    </div>
+  </div>
+  <div id="announcements" class="sr-only" role="status" aria-live="polite"></div>
+
+  <!-- 对话浮窗（答疑/实践）占位，由JS注入 -->
+  <div id="modalRoot"></div>
+  <div id="drawerRoot"></div>
+
+  <script defer src="assets/vendor/echarts.min.js"></script>
+  <script defer src="assets/vendor/tom-select.js"></script>
+  <script defer src="assets/vendor/leaflet.js"></script>
+  <script defer src="assets/cloud.js"></script>
+  <script defer src="assets/app.notifications.js"></script>
+  <script defer src="assets/app.js"></script>
+  <script defer src="assets/app.data.js"></script>
+  <script defer src="assets/app.teacher.js"></script>
+  <script defer src="assets/app.student.js"></script>
+  <script defer src="assets/app.knowledge.js"></script>
+  <script defer src="assets/app.admin.js"></script>
+  <script defer src="assets/app.graph.js"></script>
+  <script defer src="assets/app.learning.js"></script>
+  <script defer src="assets/app.learning.study.js"></script>
+  <script defer src="assets/app.learning.fieldwork.js"></script>
+  <script defer src="assets/app.daily.js"></script>
+</body>
+</html>

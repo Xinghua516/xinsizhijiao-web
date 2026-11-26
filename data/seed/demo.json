@@ -1,0 +1,31 @@
+{
+  "tenant": { "id": "demo", "name": "新思智教评审演示", "slug": "demo", "is_demo": true },
+  "teacher": { "id": "demo-teacher", "email": "teacher@xszj.edu.cn", "name": "王明", "dept": "马克思主义学院", "password": "123456", "roles": ["teacher"] },
+  "admin": { "id": "demo-admin", "email": "admin@xszj.edu.cn", "name": "平台管理员", "dept": "信息化管理中心", "password": "admin123456", "roles": ["admin"] },
+  "student": { "id": "demo-student", "email": "student@xszj.edu.cn", "name": "演示学生", "dept": "马克思主义学院", "password": "123456", "roles": ["student"] },
+  "courses": [
+    { "id": "course-101", "name": "习近平新时代中国特色社会主义思想概论", "code": "MXS0001", "term": "2026-2027学年第一学期", "schedule": "周一3-4节", "progress": 78, "start_date": "2026-09-07", "total_weeks": 16 },
+    { "id": "course-102", "name": "形势与政策", "code": "XSZC0002", "term": "2026-2027学年第一学期", "schedule": "周三1-2节", "progress": 65 },
+    { "id": "course-103", "name": "马克思主义基本原理", "code": "MKS0003", "term": "2026-2027学年第一学期", "schedule": "周五5-6节", "progress": 82 }
+  ],
+  "questions": [
+    { "id": "question-201", "question": "中国式现代化的本质要求具体是哪五方面？", "category": "基础理解", "anonymous": false, "status": "待回答", "created_at": "2026-11-20T08:00:00.000Z" },
+    { "id": "question-202", "question": "为什么说中国式现代化是人口规模巨大的现代化？", "category": "基础理解", "anonymous": false, "status": "已回答", "created_at": "2026-11-19T08:00:00.000Z" },
+    { "id": "question-203", "question": "共同富裕是不是“平均主义”？", "category": "思辨讨论", "anonymous": true, "status": "待回答", "created_at": "2026-11-18T08:00:00.000Z" },
+    { "id": "question-204", "question": "高质量发展与新发展理念是什么关系？", "category": "时政关联", "anonymous": false, "status": "已回答", "created_at": "2026-11-17T08:00:00.000Z" }
+  ],
+  "materials": [
+    { "id": "material-301", "title": "以高质量发展推进中国式现代化", "chapter": "第六章 推动高质量发展", "angle": "如何体现新发展理念？", "content": "围绕“高质量发展是全面建设社会主义现代化国家的首要任务”，梳理创新、协调、绿色、开放、共享的新发展理念如何贯穿经济社会发展全过程；可结合新质生产力、构建新发展格局等角度，说明高质量发展与中国式现代化的内在统一。", "source": "求是网", "url": "https://www.qstheory.cn/", "adopted": true, "created_at": "2026-11-21T08:00:00.000Z" },
+    { "id": "material-302", "title": "共同富裕示范区建设最新成效", "chapter": "第四章 坚持以人民为中心", "angle": "共同富裕与平均主义的区别", "content": "以共同富裕示范区建设为观察窗口，理解“共同富裕是社会主义的本质要求”，把握“共同”不是同步、“富裕”不是平均，坚持尽力而为、量力而行，在高质量发展中促进共同富裕。", "source": "人民网", "url": "https://www.people.com.cn/", "adopted": true, "created_at": "2026-11-19T08:00:00.000Z" },
+    { "id": "material-303", "title": "高水平科技自立自强最新部署", "chapter": "第七章 社会主义现代化建设的教育、科技、人才战略", "angle": "科技自立自强的现实路径", "content": "围绕教育强国、科技强国、人才强国统筹部署，理解高水平科技自立自强是高质量发展的战略支撑，把握教育、科技、人才一体化推进的内在逻辑。", "source": "新华网", "url": "https://www.news.cn/", "adopted": false, "created_at": "2026-11-18T08:00:00.000Z" },
+    { "id": "material-304", "title": "现代化道路多样性的国际讨论", "chapter": "第二章 以中国式现代化全面推进中华民族伟大复兴", "angle": "与西方现代化模式的比较", "content": "从现代化道路多样性切入，比较中国式现代化与西方现代化在领导力量、价值立场、发展路径上的根本区别，理解中国式现代化既有各国现代化共同特征，更有基于自己国情的中国特色。", "source": "光明网", "url": "https://www.gmw.cn/", "adopted": false, "created_at": "2026-11-16T08:00:00.000Z" }
+  ],
+  "reminders": [
+    { "id": "reminder-401", "kind": "reminder", "title": "课前30分钟推送复习计划", "detail": "每周一、三 07:30", "enabled": true, "schedule": "每周一、三 07:30" },
+    { "id": "reminder-402", "kind": "reminder", "title": "考试周复习提醒", "detail": "考试周开始提醒", "enabled": true, "schedule": "2026-12-21T08:00" },
+    { "id": "reminder-403", "kind": "reminder", "title": "每周一时政速览推送", "detail": "每周一 08:00", "enabled": true, "schedule": "每周一 08:00" }
+  ],
+  "assignments": [
+    { "id": "assignment-501", "title": "共同富裕专题调研报告", "chapter": "第四章 坚持以人民为中心", "requirements": "2000-3000字，需结合课件理论，附至少一条权威来源", "due_at": "2026-12-20T16:00:00.000Z", "rubric": { "理论依据运用": 30, "材料结合度": 25, "论证逻辑": 25, "观点创新性": 20 }, "status": "published" }
+  ]
+}

@@ -1,0 +1,226 @@
+{
+  "source": "data\\xinsizhijiao.sqlite",
+  "verifiedAt": "2026-11-25T04:27:50.437Z",
+  "method": "canonical full-row SHA-256",
+  "tables": 43,
+  "verified": true,
+  "summary": [
+    {
+      "table": "access_requests",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table": "ai_requests",
+      "rows": 12,
+      "sha256": "fafc39bddfb636fb0c89a26d669c630e34f719985852e91386f843b8af1a950c"
+    },
+    {
+      "table": "answers",
+      "rows": 2,
+      "sha256": "0d22338365348d3f4235e9d925c75dbe9c07469db5462265424f760f40f42aad"
+    },
+    {
+      "table": "app_meta",
+      "rows": 10,
+      "sha256": "def749c1c3a2b5bf66457cc14aa42f6c69a9acab9928f1fe6377b0fc7808f4cb"
+    },
+    {
+      "table": "assignments",
+      "rows": 1,
+      "sha256": "8c46e34e10ea80fe0d76c61f220639cb8c4d092614a2a244ad5e759eda229306"
+    },
+    {
+      "table": "attendance",
+      "rows": 7,
+      "sha256": "0f93920281501d9342212feb2fc4c14c58d0741a2173ea61cd47ff6a1f1ec440"
+    },
+    {
+      "table": "attendance_records",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table": "audit_logs",
+      "rows": 15,
+      "sha256": "a1ec736e92800b866879b9a3e3633082830bbb8092f9fdca231dd12a71290fcf"
+    },
+    {
+      "table": "chat_messages",
+      "rows": 13,
+      "sha256": "b404b4b200aea5cb36f933616d5cfc9fdbe9f08736a6290a975597ca615c3c75"
+    },
+    {
+      "table": "chat_sessions",
+      "rows": 7,
+      "sha256": "099950677874286149473ef01a255879a8789732d7011567ad54df3dc638d299"
+    },
+    {
+      "table": "class_members",
+      "rows": 275,
+      "sha256": "b5ccbd6b84d6cf0dd23984ba25ec82958882c53fc721dc6fd1d2991bdac26747"
+    },
+    {
+      "table": "classes",
+      "rows": 7,
+      "sha256": "3ae923c9bf532a4f15091befbce7e5a5a0401ff927a0f512be94fccc51a171ce"
+    },
+    {
+      "table": "content_revisions",
+      "rows": 11,
+      "sha256": "c13fdf7d18d9db1e02d0325859198a15b5a3235f301c96adf418228a90c2fd0c"
+    },
+    {
+      "table": "course_members",
+      "rows": 278,
+      "sha256": "8c3157fd2d92fd739681cf9e50f7e9d38630b64cadead6c3bc86f289fa69cd62"
+    },
+    {
+      "table": "course_sessions",
+      "rows": 128,
+      "sha256": "e44cb8a1a0427602382ffdcab17891e8804df5622d31be72270b9269076c5c40"
+    },
+    {
+      "table": "courses",
+      "rows": 3,
+      "sha256": "6222e93aed3b7d11e5141a39e5d710697d02f7f5f8d3cfd2e96b480384346ff1"
+    },
+    {
+      "table": "exams",
+      "rows": 7,
+      "sha256": "4f4cf91efd6afaab3e7ca7a505bd3182f231a015b7bc71956360b5792b8b64d4"
+    },
+    {
+      "table": "files",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table": "grades",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table": "knowledge_documents",
+      "rows": 36,
+      "sha256": "a1c23df166e908ddac0a7a8683ed07a7508c04c2d4da3efe80a43b023fbd85ae"
+    },
+    {
+      "table": "knowledge_links",
+      "rows": 569,
+      "sha256": "5c341533804de9e0384e4da808c60802d8d36fbe7f72b4256da100014dd3f27a"
+    },
+    {
+      "table": "knowledge_note_materials",
+      "rows": 2,
+      "sha256": "c55cb3ca5bbe3ab9d9d1943c097a4dcf54a76b143815a7689a4a16cfc01a9b54"
+    },
+    {
+      "table": "knowledge_note_sources",
+      "rows": 491,
+      "sha256": "daea34543b2d7f2393dc5a35de5e546e4a4a33a0b5d91d545bb2c4ba2f621c0b"
+    },
+    {
+      "table": "knowledge_notes",
+      "rows": 109,
+      "sha256": "3cc33f345892ba90f7d581731b43d2e5cc51055cadce31b0e698a4fd4b05cb55"
+    },
+    {
+      "table": "knowledge_passages",
+      "rows": 3225,
+      "sha256": "9bed3e0d6663efa600c816d7e12b799395c6e876b665add876e1b64361b56d2f"
+    },
+    {
+      "table": "learning_events",
+      "rows": 207,
+      "sha256": "c00c32ef7d2d96c9c88e95c374809d7053b072f1f950c102ddf7190ba150716b"
+    },
+    {
+      "table": "materials",
+      "rows": 4,
+      "sha256": "2340df6adedd61b1d69987ab4afe8b700e759d8210f99f080abd91ee5b4594df"
+    },
+    {
+      "table": "news_items",
+      "rows": 7,
+      "sha256": "132beb182c6efa9a6a1e60d1633cff24b15845ade7a4bae36c5992b82339a9bd"
+    },
+    {
+      "table": "notification_jobs",
+      "rows": 3,
+      "sha256": "610a71ce957aa5930d5c79191a79a7d8faa91a6c1aaa515ba1458164ecb95c1f"
+    },
+    {
+      "table": "notifications",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table": "papers",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table": "question_bank",
+      "rows": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "table": "questions",
+      "rows": 4,
+      "sha256": "e793e824de44b50567d7e6093c687127d9a2887c2f1213db0dc5df1507d2f462"
+    },
+    {
+      "table": "reminders",
+      "rows": 3,
+      "sha256": "68e5c105952e5a995fee213e1c6a977ba083cb5cd737d7f29af548b72e84198a"
+    },
+    {
+      "table": "schema_migrations",
+      "rows": 9,
+      "sha256": "79d2698a124ac0e7b59283a62a2dd652a5c1ddfbd3b838716c0aae5e82e2b7bb"
+    },
+    {
+      "table": "sessions",
+      "rows": 70,
+      "sha256": "e3188c3d73818557d5044d887669ae2eeb6444947b1eba0b2bbf48193dd12593"
+    },
+    {
+      "table": "submissions",
+      "rows": 4,
+      "sha256": "4ba5ade1c126d5e6a005a4b9f767ad04c94a258316e2122dcd727e44c9d230c5"
+    },
+    {
+      "table": "teaching_group_classes",
+      "rows": 7,
+      "sha256": "e2c3de004342341ea9d3cca983aea9aff109dcb6f9040b283bd6c009a252fa5e"
+    },
+    {
+      "table": "teaching_groups",
+      "rows": 4,
+      "sha256": "6e86b33401a2c793e35336e95eafea34414386f074bf6266bd66643a19ab40ef"
+    },
+    {
+      "table": "tenants",
+      "rows": 2,
+      "sha256": "f9c043ef61cf41628af2fd1158df3ed05c2d7c5c7d50972e952e3b45900a4008"
+    },
+    {
+      "table": "user_roles",
+      "rows": 279,
+      "sha256": "cf3c8137cbd913ba1ca62896febdbad2328c7c64684d1b03fab5bf5b8a39fbfe"
+    },
+    {
+      "table": "users",
+      "rows": 278,
+      "sha256": "241f712ef31d4054dbee31dd1cdae19611c8a988eb83d972a006c3a4b6155629"
+    },
+    {
+      "table": "verification_codes",
+      "rows": 2,
+      "sha256": "aecf4847753b94796b5e61ad22d20090d255c93b9c6b895ce46d0d7a40e9ecc5"
+    }
+  ],
+  "sourceDisposition": "原 SQLite 主库、WAL/SHM 文件及一次性导入器已在迁移校验通过并经用户确认后删除；迁移摘要保留在本报告。",
+  "sourceDeletedAt": "2026-11-25T07:01:04.442Z"
+}

@@ -1,0 +1,47 @@
+{
+  "name": "xinsizhijiao-web",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "新思智教课程教学智能体全栈应用",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "scripts": {
+    "dev": "node server/index.mjs",
+    "start": "node server/index.mjs",
+    "check": "node scripts/check.mjs",
+    "data:build": "node scripts/generate-runtime.mjs",
+    "teaching:import": "node scripts/data/import-teaching-records.mjs",
+    "build": "node scripts/build.mjs",
+    "db:migrate": "node scripts/db.mjs migrate",
+    "db:seed": "node scripts/db.mjs seed",
+    "db:bootstrap-admin": "node scripts/db.mjs bootstrap-admin",
+    "db:reset": "node scripts/db.mjs reset --yes",
+    "db:status": "node scripts/db.mjs status",
+    "db:benchmark:questions": "node scripts/benchmark-postgres.mjs",
+    "test": "node --test --test-concurrency=4 tests/*.test.mjs",
+    "knowledge:build": "node scripts/knowledge/build-kb.mjs",
+    "knowledge:catalog": "node scripts/knowledge/build-public-catalog.mjs",
+    "template:build": "python scripts/data/build_template.py",
+    "db:smoke": "node scripts/smoke-postgres.mjs",
+    "db:backup": "node scripts/backup-postgres.mjs",
+    "db:backup:full": "node scripts/backup-full.mjs",
+    "db:restore": "node scripts/restore-postgres.mjs",
+    "db:restore:full": "node scripts/restore-full.mjs",
+    "load:test": "node scripts/load-test.mjs",
+    "container:check": "node scripts/check-container.mjs",
+    "news:fetch": "node scripts/news/fetch.mjs",
+    "news:schedule:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/news/schedule.ps1 -Action Install",
+    "news:schedule:remove": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/news/schedule.ps1 -Action Remove",
+    "db:preflight": "node scripts/db-preflight.mjs",
+    "db:rls": "node scripts/rls.mjs"
+  },
+  "dependencies": {
+    "echarts": "^6.1.0",
+    "leaflet": "^1.9.4",
+    "pg": "^8.23.1",
+    "qrcode-generator": "^2.0.4",
+    "tom-select": "^2.7.0"
+  }
+}

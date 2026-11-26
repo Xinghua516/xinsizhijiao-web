@@ -1,0 +1,59 @@
+{
+  "schoolName": "浙江机电职业技术学院",
+  "defaultRubric": {
+    "理论依据运用": 30,
+    "材料结合度": 25,
+    "论证逻辑": 25,
+    "观点创新性": 20
+  },
+  "courseChapters": [
+    "导论",
+    "第一章 新时代坚持和发展中国特色社会主义",
+    "第二章 以中国式现代化全面推进中华民族伟大复兴",
+    "第三章 坚持党的全面领导",
+    "第四章 坚持以人民为中心",
+    "第五章 全面深化改革开放",
+    "第六章 推动高质量发展",
+    "第七章 社会主义现代化建设的教育、科技、人才战略",
+    "第八章 发展全过程人民民主",
+    "第九章 全面依法治国",
+    "第十章 建设社会主义文化强国",
+    "第十一章 以保障和改善民生为重点加强社会建设",
+    "第十二章 建设社会主义生态文明",
+    "第十三章 维护和塑造国家安全",
+    "第十四章 建设巩固国防和强大人民军队",
+    "第十五章 坚持“一国两制”和推进祖国完全统一",
+    "第十六章 中国特色大国外交和推动构建人类命运共同体",
+    "第十七章 全面从严治党",
+    "实践"
+  ],
+  "paperTypes": [
+    { "key": "single", "no": "一", "name": "单项选择题", "unit": "小题", "field": "options" },
+    { "key": "multi", "no": "二", "name": "多项选择题", "unit": "小题", "field": "options" },
+    { "key": "blank", "no": "三", "name": "填空题", "unit": "空", "field": "stem" },
+    { "key": "judge", "no": "四", "name": "判断题", "unit": "小题", "field": "options" },
+    { "key": "short", "no": "五", "name": "简答题", "unit": "小题", "field": "stem" },
+    { "key": "essay", "no": "六", "name": "论述题", "unit": "小题", "field": "stem" }
+  ],
+  "authoritySources": [
+    { "key": "人民网", "name": "人民日报 · 人民网", "cat": "三报", "url": "https://www.people.com.cn/", "search": "http://search.people.cn/s?keyword={kw}", "desc": "中共中央机关报人民日报官方网站，要闻与理论权威发布" },
+    { "key": "光明网", "name": "光明日报 · 光明网", "cat": "三报", "url": "https://www.gmw.cn/", "search": "https://www.gmw.cn/search.html?keyword={kw}", "desc": "光明日报官方网站，理论版与文化评论见长" },
+    { "key": "中国经济网", "name": "经济日报 · 中国经济网", "cat": "三报", "url": "https://www.ce.cn/", "search": "http://so.ce.cn/s?keyword={kw}", "desc": "经济日报官方网站，经济与高质量发展权威解读" },
+    { "key": "求是网", "name": "求是 · 求是网", "cat": "一刊", "url": "https://www.qstheory.cn/", "search": "https://search.qstheory.cn/index.html?keyword={kw}", "desc": "中共中央机关刊《求是》官方网站，理论文章权威来源" },
+    { "key": "新华网", "name": "新华社 · 新华网", "cat": "权威平台", "url": "https://www.news.cn/", "search": "https://so.news.cn/#search/0/{kw}/1/", "desc": "国家通讯社新华社主办，重大时政第一时间权威发布" },
+    { "key": "学习强国", "name": "学习强国", "cat": "权威平台", "url": "https://www.xuexi.cn/", "search": "https://www.xuexi.cn/", "desc": "中宣部主管理论学习平台，习语与理论专题权威汇编" },
+    { "key": "央视网", "name": "央视网 · CCTV", "cat": "权威平台", "url": "https://www.cctv.com/", "search": "https://search.cctv.com/search.php?qtext={kw}&type=web", "desc": "中央广播电视总台官方网站，权威视频与纪实资源" }
+  ],
+  "coursePlan": {
+    "course": "习近平新时代中国特色社会主义思想概论",
+    "sessionsPerWeek": 2,
+    "totalWeeks": 16,
+    "anchor": { "date": "2026-11-23", "week": 12 },
+    "groups": [
+      { "id": "net", "name": "网络2401/2402合班", "classes": ["网络2401", "网络2402"], "sessions": ["周一3-4节", "周四7-8节"], "days": [1, 4] },
+      { "id": "iot", "name": "物联2401/2402合班", "classes": ["物联2401", "物联2402"], "sessions": ["周三1-2节", "周五3-4节"], "days": [3, 5] },
+      { "id": "nc", "name": "数控2671班", "classes": ["数控2671"], "sessions": ["周一7-8节", "周五1-2节"], "days": [1, 5] },
+      { "id": "mold", "name": "模具2632/2633合班", "classes": ["模具2632", "模具2633"], "sessions": ["周一5-6节", "周四3-4节"], "days": [1, 4] }
+    ]
+  }
+}
