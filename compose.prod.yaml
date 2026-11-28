@@ -120,6 +120,9 @@ services:
       - type: bind
         source: "${KNOWLEDGE_HOST_PATH:?请设置 KNOWLEDGE_HOST_PATH 为服务器上仓库根目录绝对路径}"
         target: /knowledge
+      - type: bind
+        source: ./data/logs
+        target: /app/data/logs
     read_only: true
     tmpfs:
       - /tmp
