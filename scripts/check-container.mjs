@@ -32,7 +32,7 @@ export async function checkContainerDelivery() {
   for (const token of ['FROM node:22-alpine AS build', 'FROM node:22-alpine AS runtime', 'USER node', 'HEALTHCHECK', 'ENTRYPOINT ["xinsizhijiao-entrypoint"]']) {
     if (!dockerfile.includes(token)) failures.push(`Dockerfile 缺少 ${token}`);
   }
-  for (const token of ['COPY --chown=node:node server ./server', 'COPY --chown=node:node scripts ./scripts', 'COPY --chown=node:node data ./data', 'COPY --chown=node:node dist ./dist']) {
+  for (const token of ['COPY --chown=node:node server ./server', 'COPY --chown=node:node scripts ./scripts', 'COPY --chown=node:node data ./data', 'COPY --from=build --chown=node:node /app/dist ./dist']) {
     if (!dockerfile.includes(token)) failures.push(`Dockerfile 缺少运行时复制项：${token}`);
   }
   for (const pattern of ['node_modules/', '.env', 'motions/', 'archive/', 'backups/']) {

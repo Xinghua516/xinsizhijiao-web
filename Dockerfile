@@ -24,7 +24,7 @@ COPY --from=build --chown=node:node /app/package.json /app/package-lock.json ./
 COPY --chown=node:node server ./server
 COPY --chown=node:node scripts ./scripts
 COPY --chown=node:node data ./data
-COPY --chown=node:node dist ./dist
+COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node docker/entrypoint.sh /usr/local/bin/xinsizhijiao-entrypoint
 RUN chmod 0755 /usr/local/bin/xinsizhijiao-entrypoint \
     && mkdir -p data/media data/uploads data/knowledge \
