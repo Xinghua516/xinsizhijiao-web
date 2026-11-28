@@ -65,7 +65,6 @@ const NAV = {
     {id:'s-daily',name:'每日要闻',icon:'news'},
     {id:'s-preview',name:'课前预习',icon:'prep'},
     {id:'s-progress',name:'学习进度与知识图谱',icon:'calendar'},
-    {id:'s-knowledge',name:'课程知识库',icon:'book'},
     {group:'练习与提升'},
     {id:'s-review',name:'复习与考试',icon:'book'},
     {id:'s-practice',name:'实践与讨论',icon:'flow'},
@@ -505,7 +504,8 @@ function mountWorkspaceChart(id,option){
   return chart;
 }
 window.addEventListener('resize',()=>{for(const [element,chart] of workspaceCharts){if(element.isConnected)chart.resize();else{chart.dispose();workspaceCharts.delete(element);}}});
-function allowedPage(page,role=state.role){return (NAV[role]||[]).some(item=>item.id===page);}
+const HIDDEN_PAGES={student:['s-knowledge']};
+function allowedPage(page,role=state.role){return (NAV[role]||[]).some(item=>item.id===page)||(HIDDEN_PAGES[role]||[]).includes(page);}
 function pageFromLocation(){const hint=location.hash.slice(2).split('?')[0];return location.hash.startsWith('#/')&&allowedPage(hint)?hint:roleHome[state.role];}
 function setPageLocation(page,replace=false){
   if(location.hash==='#/'+page)return;

@@ -794,6 +794,20 @@ body.auth-mode #authRoot{display:block;padding:0}
 .kg-network-host,.kg-canvas .kg-network-host{block-size:auto;min-block-size:0;aspect-ratio:16/10}
 .kb-editor-scroll>.kg-network-host{aspect-ratio:16/9}
 #kbGraphModal.kg-network-host{block-size:100%;min-block-size:0;aspect-ratio:auto}
+.kb-network-disclosure{margin-block-end:16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--card);overflow:hidden}
+.kb-network-disclosure>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;cursor:pointer;font-size:13px;font-weight:600;color:var(--ink);list-style:none}
+.kb-network-disclosure>summary::-webkit-details-marker{display:none}
+.kb-network-disclosure>summary .kb-network-chevron{width:16px;height:16px;color:var(--ink-3);transition:transform .16s var(--ease)}
+.kb-network-disclosure[open]>summary .kb-network-chevron{transform:rotate(180deg)}
+.kb-network-disclosure .kg-network-host{block-size:clamp(20rem,44dvb,30rem);min-block-size:20rem;aspect-ratio:auto;border:0;border-block-start:1px solid var(--line);border-radius:0;margin:0}
+.kb-network-disclosure .kg-network-shell{border:0;border-radius:0}
+.kb-editor-scroll.is-network-open{display:flex;flex-direction:column;block-size:100%;min-block-size:0;overflow:hidden}
+.kb-editor-scroll.is-network-open .kb-editor-head,
+.kb-editor-scroll.is-network-open .kb-note-content{display:none}
+.kb-editor-scroll.is-network-open .kb-network-disclosure{display:flex;flex-direction:column;flex:1 1 auto;min-block-size:0;margin-block-end:0}
+.kb-editor-scroll.is-network-open .kb-network-disclosure::details-content{display:flex;flex-direction:column;flex:1 1 auto;min-block-size:0}
+.kb-editor-scroll.is-network-open .kb-network-disclosure>summary{flex:none}
+.kb-editor-scroll.is-network-open .kb-network-disclosure>.kg-network-host{flex:1 1 auto;block-size:auto;min-block-size:0;aspect-ratio:auto;border-block-start:0}
 @container network (inline-size < 30rem){.kg-network-host{aspect-ratio:4/3}}
 .class-dashboard-grid{flex:1 1 0;min-block-size:20dvb}
 

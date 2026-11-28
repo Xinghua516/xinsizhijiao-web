@@ -755,12 +755,13 @@ async function showKnowledgeNoteDetail(noteId) {
     const linked = [...(note.outgoing || []), ...(note.backlinks || [])];
     const linkedNames = linked.map(link => link.target_title || link.source_title).filter(Boolean);
     const attachments = note.attachments || [];
+    const canOpenWorkspace = state.role === 'teacher' || state.role === 'admin';
     openDrawer(note.title, `<div class="kg-note-detail-meta">${esc(note.folder || '未分类')} · ${(note.tags || []).map(tag => `<span class="tag gray">${esc(tag)}</span>`).join(' ')}</div>
       <div class="kg-note-detail-content">${typeof renderMarkdown === 'function' ? renderMarkdown(note.content_md) : esc(note.content_md)}</div>
       ${linkedNames.length ? `<div class="drawer-section"><h3>双向链接</h3><p>${linkedNames.map(esc).join('、')}</p></div>` : ''}
       ${attachments.length ? `<div class="drawer-section"><h3>附件</h3>${attachments.map(file => `<a href="${Files.downloadUrl(file.id)}" target="_blank">${esc(file.name)}</a>`).join('<br>')}</div>` : ''}
       <div class="kg-network-ai mt16"></div>`,
-      `<button class="btn btn-ghost" onclick="analyzeKnowledgeNode('${String(noteId).replace(/'/g, "\\'")}',document.querySelector('.kg-network-ai'))">${ico('spark')}AI 解读</button><button class="btn btn-primary" onclick="openKnowledgeNoteWorkspace(${kbJsArg(noteId)})">打开知识库</button>`);
+      `<button class="btn btn-ghost" onclick="analyzeKnowledgeNode('${String(noteId).replace(/'/g, "\\'")}',document.querySelector('.kg-network-ai'))">${ico('spark')}AI 解读</button>${canOpenWorkspace?`<button class="btn btn-primary" onclick="openKnowledgeNoteWorkspace(${kbJsArg(noteId)})">打开知识库</button>`:''}`);
   } catch (error) {
     openDrawer('知识笔记', `<div class="auth-error">${esc(error.message || '加载失败')}</div>`);
   }

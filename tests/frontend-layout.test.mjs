@@ -13,6 +13,7 @@ const admin = readFileSync(new URL('../public/assets/app.admin.js', import.meta.
 const teacher = readFileSync(new URL('../public/assets/app.teacher.js', import.meta.url), 'utf8');
 const notifications = readFileSync(new URL('../public/assets/app.notifications.js', import.meta.url), 'utf8');
 const knowledge = readFileSync(new URL('../public/assets/app.knowledge.js', import.meta.url), 'utf8');
+const student = readFileSync(new URL('../public/assets/app.student.js', import.meta.url), 'utf8');
 const graph = readFileSync(new URL('../public/assets/app.graph.js', import.meta.url), 'utf8');
 const contract = readFileSync(new URL('../docs/前后端并行开发对接契约.md', import.meta.url), 'utf8');
 
@@ -54,6 +55,44 @@ test('知识网络打开笔记在当前页面也会切换编辑器', () => {
   assert.ok(graph.includes('selectKnowledgeNote(noteId).catch'));
   assert.ok(graph.includes('onOpen: openKnowledgeNoteWorkspace'));
   assert.ok(graph.includes('onclick="openKnowledgeNoteWorkspace(${kbJsArg(noteId)})"'));
+});
+
+test('学生端课程知识库仅作为知识图谱详情页', () => {
+  assert.doesNotMatch(app, /id:'s-knowledge'/);
+  assert.ok(app.includes("const HIDDEN_PAGES={student:['s-knowledge']}"));
+  assert.ok(app.includes("id:'t-knowledge'"));
+  assert.ok(knowledge.includes("PAGES_S['s-knowledge']=knowledgePageShell"));
+  assert.ok(knowledge.includes("state.role==='student'?'知识点详情':'课程知识库'"));
+  assert.ok(knowledge.includes('返回知识图谱'));
+  assert.ok(student.includes('onOpen:id=>openKnowledgeNoteWorkspace(id)'));
+  assert.ok(graph.includes("const page=state.role==='student'?'s-knowledge':'t-knowledge'"));
+  assert.doesNotMatch(student, /showKnowledgeNoteDetail/);
+});
+
+test('知识库 Markdown 支持引用、有序列表与代码块', () => {
+  assert.ok(knowledge.includes('function knowledgeInlineMarkdown'));
+  assert.ok(knowledge.includes("html+='<blockquote>'"));
+  assert.ok(knowledge.includes('^\\d+[.)]'));
+  assert.ok(knowledge.includes('<pre><code>'));
+  assert.match(base, /\.kb-preview blockquote\{/);
+});
+
+test('知识点内容与知识网络互斥展开', () => {
+  assert.ok(knowledge.includes('function toggleKnowledgeNetworkDisclosure(details)'));
+  assert.match(knowledge, /<\/details>\s*\$\{head\}/);
+  assert.ok(knowledge.includes('id="kbNoteContent"'));
+  assert.ok(knowledge.includes("scroll.classList.toggle('is-network-open'"));
+  assert.ok(knowledge.includes('function closeKnowledgeNetworkPanel()'));
+  assert.ok(knowledge.includes('instance.fitView()'));
+  assert.ok(knowledge.includes('kb-network-chevron'));
+  assert.ok(knowledge.includes('const contentHasHeading=/<h[1-3][\\s>]/i.test(renderedContent)'));
+  assert.ok(knowledge.includes('contentHasHeading?headMetaOnly:headMeta'));
+  assert.match(workspace, /\.kb-network-disclosure\[open\]>summary \.kb-network-chevron\{transform:rotate\(180deg\)\}/);
+  assert.match(workspace, /\.kb-editor-scroll\.is-network-open \.kb-editor-head,\s*\.kb-editor-scroll\.is-network-open \.kb-note-content\{display:none\}/);
+  assert.ok(workspace.includes('.kb-network-disclosure::details-content'));
+  assert.ok(workspace.includes('.kb-network-disclosure .kg-network-shell{border:0;border-radius:0}'));
+  assert.match(workspace, /\.kb-editor-scroll\.is-network-open \.kb-note-content\{display:none\}/);
+  assert.doesNotMatch(base, /\.kb-editor-head\{[^}]*border-bottom/);
 });
 
 test('全站页面标题固定且只有主内容区滚动', () => {
@@ -112,8 +151,7 @@ test('知识网络嵌入笔记主区且缩放范围为25%到400%', () => {
   assert.doesNotMatch(graph, /Math\.min\(3\.5, this\.scale/);
   assert.ok(graph.includes('class="kg-network-zoom"'));
   assert.ok(graph.includes('existing.container !== element || !element.isConnected'));
-  assert.ok(knowledge.indexOf('class="kb-editor-scroll"') < knowledge.indexOf('class="kb-editor-head"'));
-  assert.ok(knowledge.indexOf('<div class="kb-pane-title">知识网络</div>') < knowledge.indexOf('class="kb-editor-head"'));
+  assert.match(knowledge, /class="kb-editor-scroll"[\s\S]*<\/details>\s*\$\{head\}/);
   assert.ok(knowledge.indexOf('id="kbInlineGraph"') < knowledge.indexOf('id="kbAttachments"'));
   assert.ok(knowledge.indexOf('id="kbAttachments"') < knowledge.indexOf('id="kbVersionsSourcesDisclosure"'));
   assert.ok(knowledge.includes("mountKnowledgeNetwork(graphHost,{chapterIndex:-1,onOpen:openKnowledgeNoteWorkspace})"));
@@ -500,7 +538,7 @@ test('章节研学内嵌数字马院官方地图', () => {
   assert.ok(fieldwork.includes('${heading}${digitalMap}'));
   assert.ok(fieldwork.includes('title="数字马院研学地图"'));
   assert.ok(fieldwork.includes('<summary><span>数字马院研学地图</span><span class="learning-digital-map-tools"'));
-  assert.doesNotMatch(fieldwork, /官方外部资源|由“新时代实践教育服务平台”提供|创建章节路线|该章节还没有路线/);
+  assert.doesNotMatch(fieldwork, /官方外部资源|由“新时代实践教育服务平台”提供|创建章节路线|该章节还没有路线|该章节尚无发布给你的研学路线/);
   assert.match(workspace, /\.learning-digital-map-frame\{[^}]*inline-size:100%/);
 });
 

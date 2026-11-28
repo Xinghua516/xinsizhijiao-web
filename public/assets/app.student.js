@@ -431,7 +431,7 @@ ${head('课前预习','',`
 function renderKG(chapterIdx){
   mountKnowledgeNetwork('kgCanvas',{
     chapterIndex:typeof chapterIdx==='number'?chapterIdx:-1,
-    onOpen:id=>showKnowledgeNoteDetail(id),
+    onOpen:id=>openKnowledgeNoteWorkspace(id),
   });
 }
 /* 切换章节筛选 */
@@ -439,7 +439,7 @@ function filterKG(sel){
   const v=sel.value;renderKG(v==='all'?-1:parseInt(v,10));
 }
 function showConcept(noteId){
-  showKnowledgeNoteDetail(noteId);
+  openKnowledgeNoteWorkspace(noteId);
 }
 function askConceptAI(noteId){
   const box=document.getElementById('kgAiBox');

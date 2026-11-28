@@ -17,7 +17,9 @@ function kbJsArg(value){
 
 function knowledgePageShell(){
   const canEdit=knowledgeCanEdit();
-  return `${head('课程知识库','',`
+  const title=state.role==='student'?'知识点详情':'课程知识库';
+  return `${head(title,'',`
+    ${state.role==='student'?'<button class="btn btn-ghost" onclick="navigateTo(\'s-progress\')">返回知识图谱</button>':''}
     <button class="btn btn-ghost" onclick="showKnowledgeResources()">${ico('book')}知识原件</button>
     <button class="btn btn-ghost" onclick="showKnowledgeVersionsSources()">${ico('refresh')}版本/来源</button>
     ${canEdit?`<button class="btn btn-ghost" onclick="showImportKnowledgeDocument()">${ico('download')}导入课件片段</button>
@@ -174,21 +176,46 @@ async function selectKnowledgeNote(id){
   renderKnowledgeEditor(note);
 }
 
+function knowledgeInlineMarkdown(value){
+  return esc(value)
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/\[\[([^\]]+)\]\]/g,'<span class="kb-wiki">[[$1]]</span>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+}
 function renderMarkdown(markdown){
   const lines=String(markdown||'').split(/\r?\n/);
-  let html='',inList=false;
-  const closeList=()=>{if(inList){html+='</ul>';inList=false;}};
+  let html='',inUl=false,inOl=false,inQuote=false,inCode=false,codeLines=[];
+  const closeUl=()=>{if(inUl){html+='</ul>';inUl=false;}};
+  const closeOl=()=>{if(inOl){html+='</ol>';inOl=false;}};
+  const closeQuote=()=>{if(inQuote){html+='</blockquote>';inQuote=false;}};
+  const closeBlocks=()=>{closeUl();closeOl();closeQuote();};
   for(const raw of lines){
-    const line=esc(raw);
-    if(/^###\s+/.test(raw)){closeList();html+=`<h3>${line.replace(/^###\s+/,'')}</h3>`;continue;}
-    if(/^##\s+/.test(raw)){closeList();html+=`<h2>${line.replace(/^##\s+/,'')}</h2>`;continue;}
-    if(/^#\s+/.test(raw)){closeList();html+=`<h1>${line.replace(/^#\s+/,'')}</h1>`;continue;}
-    if(/^[-*]\s+/.test(raw)){if(!inList){html+='<ul>';inList=true;}html+=`<li>${line.replace(/^[-*]\s+/,'')}</li>`;continue;}
-    closeList();
+    const trimmed=String(raw||'').trim();
+    if(inCode){
+      if(/^```/.test(trimmed)){html+=`<pre><code>${esc(codeLines.join('\n'))}</code></pre>`;inCode=false;codeLines=[];}
+      else codeLines.push(raw);
+      continue;
+    }
+    if(/^```/.test(trimmed)){closeBlocks();inCode=true;codeLines=[];continue;}
+    if(/^>\s?/.test(raw)){
+      closeUl();closeOl();
+      if(!inQuote){html+='<blockquote>';inQuote=true;}
+      html+=`<p>${knowledgeInlineMarkdown(raw.replace(/^>\s?/,''))}</p>`;
+      continue;
+    }
+    closeQuote();
+    if(/^###\s+/.test(raw)){closeUl();closeOl();html+=`<h3>${knowledgeInlineMarkdown(raw.replace(/^###\s+/,''))}</h3>`;continue;}
+    if(/^##\s+/.test(raw)){closeUl();closeOl();html+=`<h2>${knowledgeInlineMarkdown(raw.replace(/^##\s+/,''))}</h2>`;continue;}
+    if(/^#\s+/.test(raw)){closeUl();closeOl();html+=`<h1>${knowledgeInlineMarkdown(raw.replace(/^#\s+/,''))}</h1>`;continue;}
+    if(/^\d+[.)]\s+/.test(raw)){closeUl();if(!inOl){html+='<ol>';inOl=true;}html+=`<li>${knowledgeInlineMarkdown(raw.replace(/^\d+[.)]\s+/,''))}</li>`;continue;}
+    if(/^[-*]\s+/.test(raw)){closeOl();if(!inUl){html+='<ul>';inUl=true;}html+=`<li>${knowledgeInlineMarkdown(raw.replace(/^[-*]\s+/,''))}</li>`;continue;}
+    closeUl();closeOl();
     if(!raw.trim()){html+='<div class="kb-paragraph-gap"></div>';continue;}
-    html+=`<p>${line.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\[\[([^\]]+)\]\]/g,'<span class="kb-wiki">[[$1]]</span>')}</p>`;
+    html+=`<p>${knowledgeInlineMarkdown(raw)}</p>`;
   }
-  closeList();return html;
+  if(inCode)html+=`<pre><code>${esc(codeLines.join('\n'))}</code></pre>`;
+  closeBlocks();
+  return html;
 }
 
 function updateKnowledgePreview(value){
@@ -274,6 +301,21 @@ function knowledgeSetStatus(id,message,isError=false){
   box.textContent=message;
 }
 
+function toggleKnowledgeNetworkDisclosure(details){
+  const scroll=details?.closest?.('.kb-editor-scroll');
+  if(scroll)scroll.classList.toggle('is-network-open',Boolean(details.open));
+  if(!details?.open)return;
+  const host=details.querySelector('#kbInlineGraph');
+  if(host){
+    const instance=mountKnowledgeNetwork(host,{chapterIndex:-1,onOpen:openKnowledgeNoteWorkspace});
+    updateKnowledgeGraphStats(state.knowledge);
+    if(instance)setTimeout(()=>{instance.resize();instance.fitView();},60);
+  }
+}
+function closeKnowledgeNetworkPanel(){
+  const details=$('#kbEditorPane .kb-network-disclosure');
+  if(details?.open)details.open=false;
+}
 function renderKnowledgeEditor(note){
   const pane=$('#kbEditorPane');if(!pane)return;
   const networkOnly=!note||(!note.id&&state.knowledge?.editing!==true);
@@ -291,22 +333,28 @@ function renderKnowledgeEditor(note){
   const editing=canEdit&&state.knowledge?.editing===true;
   const hasNote=Boolean(note.id);
   const materials=state.data.materials||[];
-  pane.innerHTML=`
-    <div class="kb-editor-scroll">
-    <div class="kb-pane-title">知识网络</div>
-    <div id="kbInlineGraph" class="kg-network-host kg-canvas" aria-label="课程知识网络"></div>
-    <div class="kb-editor-head">
-      <div><div class="kb-editor-title">${esc(note.title||'未命名知识点')}</div><div class="kb-editor-meta">${esc(note.folder||'未分类')} · 更新于 ${esc(note.updated_at?.slice(0,10)||'')}</div></div>
-      <div class="head-actions">
+  const renderedContent=renderMarkdown(note.content_md);
+  const contentHasHeading=/<h[1-3][\s>]/i.test(renderedContent);
+  const headMeta=`<div><div class="kb-editor-title">${esc(note.title||'未命名知识点')}</div><div class="kb-editor-meta">${esc(note.folder||'未分类')} · 更新于 ${esc(note.updated_at?.slice(0,10)||'')}</div></div>`;
+  const headMetaOnly=`<div class="kb-editor-meta">${esc(note.folder||'未分类')} · 更新于 ${esc(note.updated_at?.slice(0,10)||'')}</div>`;
+  const headActions=`<div class="head-actions">
         ${canEdit&&hasNote?`<button class="btn btn-ghost btn-sm" onclick="analyzeKnowledgeNote()">${ico('spark')}AI 分析</button>`:''}
         ${canEdit&&hasNote&&!editing?`<button class="btn btn-ghost btn-sm" onclick="editKnowledgeNote()">${ico('edit')}编辑</button>`:''}
         ${editing?`<button class="btn btn-ghost btn-sm" onclick="cancelKnowledgeEdit()">取消</button><button class="btn btn-primary btn-sm" onclick="saveKnowledgeNote()">${ico('check')}保存</button>`:''}
         ${canEdit&&hasNote&&!editing?`<button class="btn btn-ghost btn-sm" onclick="deleteKnowledgeNote()">${ico('close')}删除</button>`:''}
-      </div>
-    </div>
+      </div>`;
+  const head=!contentHasHeading||canEdit?`<div class="kb-editor-head">${contentHasHeading?headMetaOnly:headMeta}${headActions}</div>`:'';
+  pane.innerHTML=`
+    <div class="kb-editor-scroll">
+    <details class="kb-network-disclosure" ontoggle="toggleKnowledgeNetworkDisclosure(this)">
+      <summary><span>知识网络</span>${ico('chevron','kb-network-chevron')}</summary>
+      <div id="kbInlineGraph" class="kg-network-host kg-canvas" aria-label="课程知识网络"></div>
+    </details>
+    ${head}
+    <div id="kbNoteContent" class="kb-note-content">
     ${editing?`<div class="kb-edit-fields"><input id="kbTitle" value="${esc(note.title)}" placeholder="知识点标题"><input id="kbFolder" value="${esc(note.folder)}" placeholder="文件夹"><input id="kbTags" value="${esc((note.tags||[]).join('，'))}" placeholder="标签，用逗号分隔"></div>`:''}
     <div class="kb-editor-body">
-      ${editing?`<textarea id="kbContent" oninput="updateKnowledgePreview(this.value)" placeholder="输入 Markdown，使用 [[知识点标题]] 建立双向链接">${esc(note.content_md)}</textarea><div id="kbLivePreview" class="kb-preview"><div class="kb-preview-label">实时预览</div>${renderMarkdown(note.content_md)}</div>`:`<div class="kb-preview only"><div class="kb-preview-label">知识点内容</div>${renderMarkdown(note.content_md)}</div>`}
+      ${editing?`<textarea id="kbContent" oninput="updateKnowledgePreview(this.value)" placeholder="输入 Markdown，使用 [[知识点标题]] 建立双向链接">${esc(note.content_md)}</textarea><div id="kbLivePreview" class="kb-preview"><div class="kb-preview-label">实时预览</div>${renderedContent}</div>`:`<div class="kb-preview only"><div class="kb-preview-label">知识点内容</div>${renderedContent}</div>`}
     </div>
     <div class="kb-related-grid">
       <div><div class="kb-section-label">双向链接</div>${(note.backlinks||[]).length?note.backlinks.map(link=>`<button class="kb-link-row" onclick="selectKnowledgeNote(${kbJsArg(link.source_id)})">← ${esc(link.source_title)}</button>`).join(''):'<div class="small muted">暂无反向链接</div>'}${(note.outgoing||[]).length?note.outgoing.map(link=>`<button class="kb-link-row" onclick="selectKnowledgeNote(${kbJsArg(link.target_id)})">→ ${esc(link.target_title)}</button>`).join(''):''}</div>
@@ -324,12 +372,8 @@ function renderKnowledgeEditor(note){
         <div id="kbVersionsSourcesError" class="auth-error" role="alert"></div>
       </div>
     </div>
+    </div>
     </div>`;
-  const graphHost=$('#kbInlineGraph');
-  if(graphHost){
-    mountKnowledgeNetwork(graphHost,{chapterIndex:-1,onOpen:openKnowledgeNoteWorkspace});
-    updateKnowledgeGraphStats(state.knowledge);
-  }
 }
 
 function editKnowledgeNote(){
@@ -393,6 +437,7 @@ async function attachKnowledgeMaterial(){
 async function analyzeKnowledgeNote(){
   if(!knowledgeCanEdit()){toast('仅教师或管理员可发起 AI 分析');return;}
   const noteId=state.knowledge.selectedId;if(!noteId){toast('请先保存知识点');return;}
+  closeKnowledgeNetworkPanel();
   const box=$('#kbAnalysis');if(box)box.innerHTML='<div class="small muted">AI 正在分析知识点…</div>';
   try{
     const result=await api('/api/ai/analyze',{method:'POST',body:JSON.stringify({noteId})});
