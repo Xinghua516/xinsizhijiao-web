@@ -22,6 +22,7 @@ services:
       POSTGRES_DB: ${DB_NAME:-xinsizhijiao}
       POSTGRES_USER: ${DB_USER:-xszj_app}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?请在 .env.production 设置 DB_PASSWORD}
+      PGDATA: /var/lib/postgresql/data
       TZ: Asia/Shanghai
     command:
       - postgres
