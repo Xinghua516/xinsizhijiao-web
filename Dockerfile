@@ -26,7 +26,8 @@ COPY --chown=node:node scripts ./scripts
 COPY --chown=node:node data ./data
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --chown=node:node docker/entrypoint.sh /usr/local/bin/xinsizhijiao-entrypoint
-RUN chmod 0755 /usr/local/bin/xinsizhijiao-entrypoint \
+RUN sed -i 's/\r$//' /usr/local/bin/xinsizhijiao-entrypoint \
+    && chmod 0755 /usr/local/bin/xinsizhijiao-entrypoint \
     && mkdir -p data/media data/uploads data/knowledge \
     && chown -R node:node data
 
