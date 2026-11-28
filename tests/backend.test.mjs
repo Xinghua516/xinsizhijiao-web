@@ -35,6 +35,7 @@ const { createFile, deleteFile, filePath, getFile, listFiles } = await import('.
 const { runDueNotifications } = await import('../server/services/jobs.mjs');
 const { isoDateInZone } = await import('../server/services/learning-common.mjs');
 const { listCourseReviewPlans } = await import('../server/services/course-review.mjs');
+const { studentLearningAnalysis } = await import('../server/services/learning-analysis.mjs');
 const { chat, generatePaper, reviewSubmission, providerInfo } = await import('../server/services/ai.mjs');
 const { headObject } = await import('../server/services/object-storage.mjs');
 const { examLearningSummary, examResultsCsv, exportExamResultsCsv } = await import('../server/services/exam-scores.mjs');
@@ -164,6 +165,59 @@ test('bootstrap 返回动态业务数据与知识库', async () => {
   assert.equal(data.knowledge.graphLinks, undefined);
   assert.equal(data.dashboard.counts.courses, 3);
   assert.equal(data.meta.courseChapters.length, 19);
+});
+
+test('学情分析出勤率来自考勤表并返回数据库中的学生报告分析', async () => {
+  const teacher = await demoUser();
+  const student = await get(`SELECT u.id, u.name, cm.student_no, c.name AS class_name
+    FROM class_members cm JOIN users u ON u.id = cm.user_id JOIN classes c ON c.id = cm.class_id
+    WHERE cm.tenant_id = 'demo' AND cm.course_id = 'course-101' ORDER BY cm.student_no LIMIT 1`);
+  const eventId = 'report-analysis-test-' + randomUUID();
+  await run(`INSERT INTO learning_events(id, tenant_id, course_id, user_id, type, chapter, payload_json, created_at)
+    VALUES (?, 'demo', 'course-101', ?, 'report_analysis', '社会实践调研', ?, now())`,
+  eventId, student.id, JSON.stringify({
+    studentName: student.name, studentNo: student.student_no, className: student.class_name,
+    reportFile: '测试报告.docx', reportTitle: '习近平新时代中国特色社会主义思想在浙江的实践',
+    tag: '调研报告分析', summary: '报告采用文献调研法，能够结合理论文本与公开数据展开分析。',
+    strengths: ['材料来源清晰'], suggestions: ['补充一手调研'],
+    attendance: { total: 1, present: 1, leave: 0, absent: 0, rate: 100, records: [] },
+  }));
+  const data = await bootstrap(teacher);
+  for (const key of ['attendance', 'interaction', 'practice', 'preview']) {
+    assert.ok(Number.isFinite(data.analytics.rates[key]));
+    assert.ok(data.analytics.rates[key] >= 0 && data.analytics.rates[key] <= 100);
+  }
+  const report = data.analytics.reportAnalyses.find((item) => item.studentId === student.id);
+  assert.ok(report);
+  assert.equal(report.reportFile, '测试报告.docx');
+  assert.equal(report.summary, '报告采用文献调研法，能够结合理论文本与公开数据展开分析。');
+});
+
+test('学生学情分析按账号返回真实考核指标并关联报告', async () => {
+  const teacher = await demoUser();
+  const student = await get(`SELECT u.id, u.name, u.student_no, cm.student_no AS roster_no
+    FROM class_members cm JOIN users u ON u.id = cm.user_id
+    WHERE cm.tenant_id = 'demo' AND cm.course_id = 'course-101' AND u.account_type = 'student'
+    ORDER BY cm.student_no LIMIT 1`);
+  const reportId = 'report-analysis-linked-' + randomUUID();
+  await run(`INSERT INTO learning_events(id, tenant_id, course_id, user_id, type, chapter, payload_json, created_at)
+    VALUES (?, 'demo', 'course-101', ?, 'report_analysis', '社会实践调研', ?, now())`,
+  reportId, student.id, JSON.stringify({
+    studentName: student.name, studentNo: student.roster_no, className: '测试班',
+    reportFile: '账号关联报告.docx', reportTitle: '真实账号关联测试',
+    tag: '账号关联', summary: '该报告分析由学生账号关联。', strengths: [], suggestions: [],
+  }));
+  const data = await studentLearningAnalysis(teacher, 'course-101', student.id);
+  assert.equal(data.student.id, student.id);
+  assert.equal(data.student.studentNo, student.student_no || '');
+  assert.equal(data.metrics.length, 5);
+  assert.deepEqual(data.metrics.map((metric) => metric.key), ['attendance', 'preclass', 'assignments', 'remedial', 'questions']);
+  for (const metric of data.metrics) {
+    if (metric.value != null) assert.ok(Number.isFinite(metric.value));
+    if (metric.denominator != null) assert.ok(Number(metric.denominator) >= Number(metric.numerator));
+  }
+  assert.equal(data.report.reportFile, '账号关联报告.docx');
+  assert.match(data.metricNote, /数据库/);
 });
 
 test('后建班级回填真实学生，答复 DTO 保留编辑 ID，学习事件不再伪造分数', async () => {

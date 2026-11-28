@@ -113,6 +113,26 @@ test('全站页面标题固定且只有主内容区滚动', () => {
   assert.ok(teacher.includes('id="calendarProgressChart"'));
 });
 
+test('学情分析使用真实出勤率并展示学生报告分析', () => {
+  assert.doesNotMatch(teacher, /出勤汇总/);
+  assert.ok(teacher.includes("const rows=[['课堂出勤',Number(rates.attendance)||0]"));
+  assert.ok(teacher.includes("formatter:'{c}%'"));
+  assert.ok(teacher.includes('analytics.reportAnalyses'));
+  assert.ok(teacher.includes('class="student-report-analysis"'));
+  assert.ok(teacher.includes('<details class="student-report-analysis"><summary>'));
+  assert.ok(teacher.includes('student-report-chevron'));
+  assert.ok(workspace.includes('.student-report-analysis'));
+  assert.match(workspace, /\.student-report-analysis>summary\{[^}]*cursor:pointer/);
+  assert.ok(teacher.includes('id="learningAnalysisPanel"'));
+  assert.ok(teacher.includes('learningAnalysisOpenStudentPicker'));
+  assert.ok(teacher.includes('analysis-student-picker'));
+  assert.ok(teacher.includes('analysis-student-option'));
+  assert.ok(teacher.includes('function learningAnalysisGenerate()'));
+  assert.ok(teacher.includes('/learning-analysis`'));
+  assert.ok(teacher.includes('analysis-metric-grid'));
+  assert.ok(teacher.includes("learningAnalysisSelect('${esc(report.studentId)}',true)"));
+});
+
 test('知识网络默认匹配搜索并可切换 AI 检索定位关键词', () => {
   assert.ok(graph.includes('class="btn btn-ghost btn-sm kg-network-ai-toggle"'));
   assert.ok(graph.includes('class="kg-network-search-box"'));

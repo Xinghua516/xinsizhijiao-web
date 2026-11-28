@@ -1027,38 +1027,170 @@ ${teacherAttendanceCheckinPanel(info,session)}
 <div class="panel attendance-history"><div class="panel-head"><div class="panel-title"><span class="dot"></span>历史汇总</div><button class="btn btn-ghost btn-sm" onclick="remindAbsentees()">查看补学任务</button></div><div class="panel-body tight"><div class="learning-table-wrap"><table><thead><tr><th>日期</th><th>课程</th><th>班级</th><th>应到</th><th>实到</th><th>到课率</th><th>记录缺席</th><th>操作</th></tr></thead><tbody>${history.map(x=>{const t=x.sessionStartsAt||x.startedAt,tm=t?new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false}):'',when=`${x.d}${tm?` ${tm}`:''}`;return `<tr><td>${esc(when)}</td><td>${esc(x.course||'—')}</td><td>${esc(x.c)}</td><td>${esc(x.a)}</td><td>${esc(x.p)}</td><td>${x.a>0?`${(x.p/x.a*100).toFixed(1)}%`:'—'}</td><td>${String(x.abs||'').split('、').filter(Boolean).length} 人</td><td><button class="btn btn-sm btn-ghost" onclick="openAttendanceRemark('${esc(x.id||'')}')" aria-label="查看 ${esc(when)} ${esc(x.c||'')} 考勤说明">查看</button> <button class="btn btn-sm btn-ghost" onclick="openAttendanceCorrection('${esc(x.id||'')}')" aria-label="更正 ${esc(when)} ${esc(x.c||'')} 考勤">更正</button></td></tr>`;}).join('')||'<tr><td colspan="8">暂无历史汇总</td></tr>'}</tbody></table></div></div></div>`;};
 function switchAttendClass(id){state.attendClass=id;state.rollResult=[];render();}
 async function startRollCall(){const info=attendanceClass();if(!info)return toast('未找到可管理班级');if(attendClasses().filter(x=>x.name===info.name).length!==1)return toast('存在同名班级，旧点名接口无法安全区分。');const request={};state.rollRequest=request;try{const d=await api('/api/attendance/roll-call',{method:'POST',body:JSON.stringify({className:info.name})});if(state.rollRequest!==request||attendanceClass()?.id!==info.id||state.page!=='t-attend')return;state.rollResult=d.items||[];render();}catch(e){if(state.rollRequest===request)toast('点名失败：'+(e.message||'请重试'));}}
+const learningAnalysisStore={studentId:'',data:null,loading:false,generating:false,error:''};
+const learningAnalysisPicker={query:'',classCode:''};
+let learningAnalysisRequest=0;
+function learningAnalysisCourseId(){return state.courseId||currentCourse()?.id||'';}
+function learningAnalysisStudentsForCourse(){
+  const courseId=learningAnalysisCourseId();
+  const classCodes=new Set((state.data.classes||[]).filter((row)=>!courseId||row.course_id===courseId).map((row)=>row.code));
+  const reportIds=new Set((state.data.analytics?.reportAnalyses||[]).map((report)=>report.studentId));
+  return (state.data.students||[])
+    .filter((student)=>!classCodes.size||classCodes.has(student.c))
+    .map((student)=>({ ...student, hasReport: reportIds.has(student.id) }));
+}
+function learningAnalysisMetricValue(metric){return metric.value==null?'—':`${metric.value}${metric.unit||''}`;}
+function learningAnalysisBodyHtml(){
+  const store=learningAnalysisStore;
+  if(!store.studentId)return '<div class="learning-state">请选择学生查看真实考核指标与学情分析。</div>';
+  if(store.loading&&!store.data)return '<div class="learning-state">正在读取学生真实考核指标…</div>';
+  if(store.error&&!store.data)return `<div class="learning-state is-error">${esc(store.error)} <button class="btn btn-sm btn-ghost" onclick="learningAnalysisLoad()">重试</button></div>`;
+  const data=store.data;
+  if(!data)return '<div class="learning-state">正在加载…</div>';
+  const metrics=data.metrics||[];
+  const analysis=data.analysis;
+  const generated=analysis?.generatedAt?String(analysis.generatedAt).replace('T',' ').slice(0,16):'';
+  return `<div class="student-analysis-identity"><div><b>${esc(data.student.name)}</b> <span class="tag gray">${esc(data.student.className)}</span></div><div class="small muted">学号 ${esc(data.student.studentNo||'—')}</div></div>
+    ${store.error?`<div class="learning-state is-error">${esc(store.error)} <button class="btn btn-sm btn-ghost" onclick="learningAnalysisLoad()">重试</button></div>`:''}
+    <div class="learning-summary-grid analysis-metric-grid">${metrics.map((metric)=>`<div class="${metric.value==null?'is-empty':''}"><b>${esc(learningAnalysisMetricValue(metric))}</b><span>${esc(metric.label)}</span><small>${esc(metric.detail||'')}</small></div>`).join('')}</div>
+    <div class="small muted">${esc(data.metricNote||'')}</div>
+    <div class="learning-note">${data.report?`<b>关联调研报告：</b>${esc(data.report.reportTitle)}${data.report.reportFile?` · ${esc(data.report.reportFile)}`:''}${data.report.tag?` · ${esc(data.report.tag)}`:''}`:'该学生暂无本地调研报告，分析只依据平台真实学习指标生成。'}</div>
+    ${store.generating?'<div class="learning-note">正在基于当前真实指标生成学情分析…</div>':''}
+    ${analysis?`<div class="student-analysis-result"><div class="student-report-head"><div><b>综合学情分析</b><div class="small muted">生成于 ${esc(generated||'—')}${analysis.model?` · ${esc(analysis.model)}`:''}</div></div><span class="tag gold">${esc(analysis.tag)}</span></div><p class="student-report-summary">${esc(analysis.summary)}</p>${analysis.strengths?.length?`<div class="student-report-section"><b>优势</b><ul>${analysis.strengths.map((item)=>`<li>${esc(item)}</li>`).join('')}</ul></div>`:''}${analysis.suggestions?.length?`<div class="student-report-section"><b>建议</b><ul>${analysis.suggestions.map((item)=>`<li>${esc(item)}</li>`).join('')}</ul></div>`:''}</div>`:'<div class="learning-note">尚未生成综合学情分析。点击“生成学情分析”，系统将按当前真实指标生成并写入数据库。</div>'}`;
+}
+function renderLearningAnalysisPanel(){
+  const body=$('#learningAnalysisBody');
+  if(body)body.innerHTML=learningAnalysisBodyHtml();
+  const button=$('#learningAnalysisGenerateBtn');
+  if(button){button.disabled=!learningAnalysisStore.studentId||learningAnalysisStore.loading||learningAnalysisStore.generating;button.textContent=learningAnalysisStore.generating?'正在生成…':'生成学情分析';}
+}
+function learningAnalysisAfterRender(){
+  if(!$('#learningAnalysisPanel'))return;
+  if(learningAnalysisStore.data&&learningAnalysisStore.data.student?.id!==learningAnalysisStore.studentId)learningAnalysisStore.data=null;
+  renderLearningAnalysisPanel();
+  if(learningAnalysisStore.studentId&&!learningAnalysisStore.data&&!learningAnalysisStore.loading&&!learningAnalysisStore.error)void learningAnalysisLoad();
+}
+function learningAnalysisSelect(id,scroll=false){
+  learningAnalysisStore.studentId=id;
+  learningAnalysisStore.data=null;
+  learningAnalysisStore.error='';
+  learningAnalysisStore.generating=false;
+  learningAnalysisRequest+=1;
+  render();
+  if(scroll)setTimeout(()=>$('#learningAnalysisPanel')?.scrollIntoView({behavior:'smooth',block:'start'}),0);
+}
+function learningAnalysisStudentPickerBody(){
+  const students=learningAnalysisStudentsForCourse();
+  const classes=[...new Set(students.map((student)=>student.c))].sort((a,b)=>a.localeCompare(b,'zh-CN',{numeric:true}));
+  return `<div class="analysis-student-picker"><div class="analysis-student-toolbar"><input id="analysisStudentSearch" class="kb-search" value="${esc(learningAnalysisPicker.query)}" placeholder="搜索姓名或学号" aria-label="搜索学生" oninput="learningAnalysisFilterStudents(this.value)"><select id="analysisStudentClass" data-tom-skip="true" aria-label="按班级筛选" onchange="learningAnalysisFilterStudents(undefined,this.value)"><option value="">全部班级</option>${classes.map((code)=>`<option value="${esc(code)}" ${code===learningAnalysisPicker.classCode?'selected':''}>${esc(code)}</option>`).join('')}</select></div><div class="small muted" id="analysisStudentCount"></div><div id="analysisStudentList" class="analysis-student-list"></div></div>`;
+}
+function learningAnalysisRenderStudentPicker(){
+  const list=$('#analysisStudentList');if(!list)return;
+  const query=learningAnalysisPicker.query.trim().toLowerCase();
+  const students=learningAnalysisStudentsForCourse().filter((student)=>(
+    (!learningAnalysisPicker.classCode||student.c===learningAnalysisPicker.classCode)
+    &&(!query||student.n.toLowerCase().includes(query)||String(student.s||'').includes(query)||student.c.toLowerCase().includes(query))
+  ));
+  const count=$('#analysisStudentCount');if(count)count.textContent=`共 ${students.length} 名学生`;
+  list.innerHTML=students.length?students.map((student)=>`<button type="button" class="analysis-student-option" onclick="learningAnalysisPickStudent('${esc(student.id)}')"><span class="avatar">${esc(student.n.slice(-2))}</span><span class="lr-main"><span class="lr-title">${esc(student.n)}${student.hasReport?' <span class="tag gold">有报告</span>':''}</span><span class="lr-sub">${esc(student.s||'—')} · ${esc(student.c)}</span></span></button>`).join(''):'<div class="learning-state">没有匹配的学生</div>';
+}
+function learningAnalysisFilterStudents(query,classCode){
+  if(query!==undefined)learningAnalysisPicker.query=String(query);
+  if(classCode!==undefined)learningAnalysisPicker.classCode=String(classCode);
+  learningAnalysisRenderStudentPicker();
+}
+function learningAnalysisPickStudent(id){
+  closeModal();
+  learningAnalysisSelect(id,true);
+}
+function learningAnalysisOpenStudentPicker(){
+  learningAnalysisPicker.query='';
+  learningAnalysisPicker.classCode='';
+  openModal('选择学生',learningAnalysisStudentPickerBody(),'<button class="btn btn-ghost" onclick="closeModal()">取消</button>',{size:'lg'});
+  learningAnalysisRenderStudentPicker();
+}
+async function learningAnalysisLoad(){
+  const id=learningAnalysisStore.studentId,courseId=learningAnalysisCourseId();
+  if(!id||!courseId||learningAnalysisStore.loading||learningAnalysisStore.generating)return;
+  const request=++learningAnalysisRequest;
+  learningAnalysisStore.loading=true;learningAnalysisStore.error='';
+  renderLearningAnalysisPanel();
+  try{
+    const data=await api(`/api/courses/${encodeURIComponent(courseId)}/students/${encodeURIComponent(id)}/learning-analysis`);
+    if(request!==learningAnalysisRequest||learningAnalysisStore.studentId!==id)return;
+    learningAnalysisStore.data=data;
+  }catch(error){
+    if(request===learningAnalysisRequest&&learningAnalysisStore.studentId===id)learningAnalysisStore.error=error.message||'学情指标读取失败';
+  }finally{
+    if(request===learningAnalysisRequest){
+      learningAnalysisStore.loading=false;
+      renderLearningAnalysisPanel();
+    }
+  }
+}
+async function learningAnalysisGenerate(){
+  const id=learningAnalysisStore.studentId,courseId=learningAnalysisCourseId();
+  if(!id){toast('请先选择学生');return;}
+  if(!courseId){toast('请先选择课程');return;}
+  if(learningAnalysisStore.generating)return;
+  const request=++learningAnalysisRequest;
+  learningAnalysisStore.generating=true;learningAnalysisStore.error='';
+  renderLearningAnalysisPanel();
+  try{
+    const data=await api(`/api/courses/${encodeURIComponent(courseId)}/students/${encodeURIComponent(id)}/learning-analysis`,{method:'POST',body:'{}'});
+    if(request!==learningAnalysisRequest||learningAnalysisStore.studentId!==id)return;
+    learningAnalysisStore.data=data;
+    toast('学情分析已生成并保存');
+  }catch(error){
+    if(request===learningAnalysisRequest)learningAnalysisStore.error=error.message||'学情分析生成失败';
+  }finally{
+    if(request===learningAnalysisRequest){
+      learningAnalysisStore.generating=false;
+      renderLearningAnalysisPanel();
+    }
+  }
+}
 PAGES_T['t-analytics']=function(){
   const analytics=state.data.analytics||{students:0,classes:0,attendanceRecords:0,attendanceRate:0,dimensions:{},samples:[],topics:[]};
   const samples=analytics.samples||[];
   const topics=analytics.topics||[];
   const dimensions=analytics.dimensions||{};
+  const reports=Array.isArray(analytics.reportAnalyses)?analytics.reportAnalyses:[];
+  const analysisStudents=learningAnalysisStudentsForCourse();
+  const preferredReport=reports.find((report)=>analysisStudents.some((student)=>student.id===report.studentId));
+  if(!learningAnalysisStore.studentId||!analysisStudents.some((student)=>student.id===learningAnalysisStore.studentId)){
+    learningAnalysisStore.studentId=preferredReport?.studentId||analysisStudents[0]?.id||'';
+  }
+  const selectedAnalysisStudent=analysisStudents.find((student)=>student.id===learningAnalysisStore.studentId);
+  const analysisStudentLabel=selectedAnalysisStudent?`${selectedAnalysisStudent.n} · ${selectedAnalysisStudent.c}`:'选择学生';
   return `${head('学情分析','',`
   <button class="btn btn-ghost" onclick="refreshPortrait()">${ico('refresh')}刷新画像</button>
   <button class="btn btn-primary" onclick="genTermStats(this)">${ico('download')}生成统计表</button>`)}
-<div class="notice b">${ico('users','ni')}<div><div class="notice-t">出勤汇总</div><div class="notice-d">共 <b>${analytics.students}</b> 名学生 / <b>${analytics.classes}</b> 个班，累计 <b>${analytics.attendanceRecords}</b> 次考勤，平均到课率 <b>${analytics.attendanceRate}%</b>。学生姓名已匿名</div></div></div>
 <div class="grid-5-7">
   <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>班级学习指标</div></div><div class="panel-body">
     <div id="analyticsDimensionsChart" class="workspace-chart" role="img" aria-label="班级学习指标"></div>
   </div></div>
-  <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>学生学习记录</div></div><div class="panel-body tight">
-    ${samples.length?samples.map((student)=>`<div class="list-row"><div class="avatar" style="width:36px;height:36px;background:var(--red-soft);color:var(--red-deep);font-size:13px">${esc(student.n.slice(-2))}</div><div class="lr-main"><div class="lr-title">${esc(student.n)} <span class="tag gray" style="margin-left:6px">${esc(student.tag)}</span></div><div class="lr-sub">${esc(student.c)} · ${Object.entries(student.dimensions||{}).map(([name,value])=>`${name} ${value}`).join(' / ')}</div></div></div>`).join(''):'<div class="small muted" style="padding:20px;text-align:center">暂无学生画像数据</div>'}
+  <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>学生报告学情分析<span class="sub">${reports.length} 份本地报告</span></div></div><div class="panel-body">
+    ${reports.length?reports.map((report)=>`<details class="student-report-analysis"><summary><div class="student-report-head"><div><b>${esc(report.studentName)}</b> <span class="tag gray">${esc(report.className)}</span></div><span class="student-report-summary-tail"><span class="tag gold">${esc(report.tag)}</span>${ico('chevron','student-report-chevron')}</span></div><p class="student-report-title">${esc(report.reportTitle)}${report.reportFile?` · ${esc(report.reportFile)}`:''}</p><div class="student-report-meta">${report.attendance?`出勤 ${Number(report.attendance.present)||0}/${Number(report.attendance.total)||0} · ${Number(report.attendance.rate)||0}%`:''}</div></summary><div class="student-report-detail"><p class="student-report-summary">${esc(report.summary)}</p><div class="student-report-meta">学号 ${esc(report.studentNo||'—')}${report.groupMembers?.length?` · 小组：${esc(report.groupMembers.join('、'))}`:''}</div>${report.strengths?.length?`<div class="student-report-section"><b>优势</b><ul>${report.strengths.map(item=>`<li>${esc(item)}</li>`).join('')}</ul></div>`:''}${report.suggestions?.length?`<div class="student-report-section"><b>建议</b><ul>${report.suggestions.map(item=>`<li>${esc(item)}</li>`).join('')}</ul></div>`:''}<div class="learning-actions"><button class="btn btn-ghost btn-sm" onclick="learningAnalysisSelect('${esc(report.studentId)}',true)">查看完整学情</button></div></div></details>`).join(''):samples.length?samples.map((student)=>`<div class="list-row"><div class="avatar" style="width:36px;height:36px;background:var(--red-soft);color:var(--red-deep);font-size:13px">${esc(student.n.slice(-2))}</div><div class="lr-main"><div class="lr-title">${esc(student.n)} <span class="tag gray" style="margin-left:6px">${esc(student.tag)}</span></div><div class="lr-sub">${esc(student.c)} · ${Object.entries(student.dimensions||{}).map(([name,value])=>`${name} ${value}`).join(' / ')}</div></div></div>`).join(''):'<div class="small muted" style="padding:20px;text-align:center">暂无学生学情分析</div>'}
   </div></div>
 </div>
+<section class="panel learning-analysis-panel" id="learningAnalysisPanel"><div class="panel-head"><div><div class="panel-title"><span class="dot"></span>学生学情分析<span class="sub">真实考核指标</span></div><div class="small muted">指标来自考勤、课前任务、作业、补学与提问数据；点击生成后写入数据库</div></div><div class="head-actions"><button type="button" class="btn btn-ghost btn-sm analysis-student-trigger" onclick="learningAnalysisOpenStudentPicker()" title="切换学生">${ico('users')}${esc(analysisStudentLabel)}${ico('chevron')}</button><button class="btn btn-ghost btn-sm" onclick="learningAnalysisLoad()">刷新指标</button><button class="btn btn-primary btn-sm" id="learningAnalysisGenerateBtn" onclick="learningAnalysisGenerate()">生成学情分析</button></div></div><div class="panel-body" id="learningAnalysisBody">${learningAnalysisBodyHtml()}</div></section>
 <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>提问分类统计</div><button class="btn btn-sm btn-ghost" onclick="exportSummaryDoc()">${ico('download')}导出</button></div><div class="panel-body">
   <div id="analyticsTopicsChart" class="workspace-chart" style="--chart-min:18rem" role="img" aria-label="提问分类统计"></div>
 </div></div>`;};
 function mountAnalyticsCharts(){
   const analytics=state.data.analytics||{};
-  const dimensions=Object.entries(analytics.dimensions||{}).sort((a,b)=>(Number(b[1])||0)-(Number(a[1])||0));
+  const rates=analytics.rates||{};
+  const rows=[['课堂出勤',Number(rates.attendance)||0],['课堂互动',Number(rates.interaction)||0],['作业实践',Number(rates.practice)||0],['课前预习',Number(rates.preview)||0]];
   const topics=(analytics.topics||[]).map(topic=>[topic.name,Number(topic.count)||0]).sort((a,b)=>b[1]-a[1]);
   mountWorkspaceChart('analyticsDimensionsChart',{
     animationDuration:500,
     animationEasing:'cubicOut',
     grid:{left:8,right:48,top:12,bottom:8,containLabel:true},
-    tooltip:vizTooltip({trigger:'axis',valueFormatter:value=>value+' 分'}),
-    xAxis:{type:'value',min:0,max:100,interval:25,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:VIZ_THEME.ink3,fontSize:12},splitLine:{lineStyle:{color:VIZ_THEME.grid,type:'solid'}}},
-    yAxis:{type:'category',inverse:true,data:dimensions.map(row=>row[0]),axisTick:{show:false},axisLine:{lineStyle:{color:VIZ_THEME.axis}},axisLabel:{color:VIZ_THEME.ink,fontSize:13,fontWeight:500,margin:12}},
-    series:[{name:'平均参与次数',type:'bar',data:dimensions.map(row=>Number(row[1])||0),barWidth:'61%',showBackground:true,backgroundStyle:{color:VIZ_THEME.track,borderRadius:[0,4,4,0]},itemStyle:{color:VIZ_THEME.primary,borderRadius:[0,4,4,0]},emphasis:{itemStyle:{color:'#8e1f1a'}},label:{show:true,position:'right',distance:8,color:VIZ_THEME.ink,fontSize:12,fontWeight:600,formatter:'{c} 次'}}]
+    tooltip:vizTooltip({trigger:'axis',valueFormatter:value=>value+'%'}),
+    xAxis:{type:'value',min:0,max:100,interval:25,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:VIZ_THEME.ink3,fontSize:12,formatter:'{value}%'},splitLine:{lineStyle:{color:VIZ_THEME.grid,type:'solid'}}},
+    yAxis:{type:'category',inverse:true,data:rows.map(row=>row[0]),axisTick:{show:false},axisLine:{lineStyle:{color:VIZ_THEME.axis}},axisLabel:{color:VIZ_THEME.ink,fontSize:13,fontWeight:500,margin:12}},
+    series:[{name:'学习参与率',type:'bar',data:rows.map(row=>Math.max(0,Math.min(100,Number(row[1])||0))),barWidth:'61%',showBackground:true,backgroundStyle:{color:VIZ_THEME.track,borderRadius:[0,4,4,0]},itemStyle:{color:VIZ_THEME.primary,borderRadius:[0,4,4,0]},emphasis:{itemStyle:{color:'#8e1f1a'}},label:{show:true,position:'right',distance:8,color:VIZ_THEME.ink,fontSize:12,fontWeight:600,formatter:'{c}%'}}]
   });
   mountWorkspaceChart('analyticsTopicsChart',{
     animationDuration:500,
@@ -1070,7 +1202,7 @@ function mountAnalyticsCharts(){
     series:[{name:'提问数',type:'bar',data:topics.map(row=>row[1]),barWidth:'61%',showBackground:true,backgroundStyle:{color:VIZ_THEME.track,borderRadius:[4,4,0,0]},itemStyle:{color:VIZ_THEME.primary,borderRadius:[4,4,0,0]},emphasis:{itemStyle:{color:'#8e1f1a'}},label:{show:true,position:'top',distance:8,color:VIZ_THEME.ink,fontSize:12,fontWeight:600,formatter:'{c} 条'}}]
   });
 }
-AFTER['t-analytics']=mountAnalyticsCharts;
+AFTER['t-analytics']=function(){mountAnalyticsCharts();learningAnalysisAfterRender();};
 
 PAGES_T['t-practice']=function(){
   const assignments=state.data.assignments||[];

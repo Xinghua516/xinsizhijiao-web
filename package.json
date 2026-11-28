@@ -35,7 +35,9 @@
     "news:schedule:install": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/news/schedule.ps1 -Action Install",
     "news:schedule:remove": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/news/schedule.ps1 -Action Remove",
     "db:preflight": "node scripts/db-preflight.mjs",
-    "db:rls": "node scripts/rls.mjs"
+    "db:rls": "node scripts/rls.mjs",
+    "reports:import": "node scripts/data/import-student-reports.mjs",
+    "seed:activity": "node scripts/data/seed-learning-activity.mjs"
   },
   "dependencies": {
     "echarts": "^6.1.0",

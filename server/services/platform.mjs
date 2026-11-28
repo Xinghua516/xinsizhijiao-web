@@ -323,6 +323,32 @@ async function studentHomePayload(user, tenantId, meta) {
   };
 }
 
+async function reportAnalysesPayload(tenantId, courseIds) {
+  if (!courseIds.length) return [];
+  const rows = await all(`SELECT DISTINCT ON (user_id) user_id, payload_json, created_at
+    FROM learning_events WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)}) AND type = 'report_analysis'
+    ORDER BY user_id, created_at DESC, id DESC`, tenantId, ...courseIds);
+  return rows.map((row) => {
+    const payload = parseJson(row.payload_json, {});
+    if (!payload || !payload.studentName || !payload.summary) return null;
+    return {
+      studentId: row.user_id,
+      studentName: payload.studentName,
+      studentNo: payload.studentNo || '',
+      className: payload.className || '',
+      reportTitle: payload.reportTitle || '',
+      reportFile: payload.reportFile || '',
+      groupMembers: Array.isArray(payload.groupMembers) ? payload.groupMembers : [],
+      tag: payload.tag || '调研报告分析',
+      summary: payload.summary,
+      strengths: Array.isArray(payload.strengths) ? payload.strengths : [],
+      suggestions: Array.isArray(payload.suggestions) ? payload.suggestions : [],
+      attendance: payload.attendance || null,
+      analyzedAt: payload.analyzedAt || row.created_at,
+    };
+  }).filter(Boolean).slice(0, 8);
+}
+
 async function analyticsPayload(user, tenantId) {
   const courseIds = await teacherCourseIds(user);
   if (!courseIds.length) return null;
@@ -338,14 +364,24 @@ async function analyticsPayload(user, tenantId) {
   }));
   const topics = (await all(`SELECT category, COUNT(*) AS count FROM questions WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)})
     GROUP BY category ORDER BY count DESC`, tenantId, ...courseIds)).map((row) => ({ name: row.category, count: row.count }));
-  const events = (await all(`SELECT type, payload_json FROM learning_events WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)})`, tenantId, ...courseIds))
-    .map((row) => ({ type: row.type, payload: parseJson(row.payload_json, {}) }));
+  const eventRows = await all(`SELECT user_id, type, payload_json FROM learning_events WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)})`, tenantId, ...courseIds);
+  const events = eventRows.map((row) => ({ type: row.type, payload: parseJson(row.payload_json, {}) }));
+  const participationRate = (types) => students.length
+    ? round(new Set(eventRows.filter((row) => types.includes(row.type)).map((row) => row.user_id)).size / students.length * 100, 1) : 0;
+  const attendanceRate = expected ? round(present / expected * 100, 1) : 0;
   return {
     students: students.length,
     classes: new Set(students.map((student) => student.c)).size,
     attendanceRecords: attendance.length,
-    attendanceRate: expected ? round(present / expected * 100, 1) : 0,
+    attendanceRate,
+    rates: {
+      attendance: attendanceRate,
+      interaction: participationRate(['question', 'debate']),
+      practice: participationRate(['practice', 'review']),
+      preview: participationRate(['preview']),
+    },
     dimensions: dimensionsFromEvents(events),
+    reportAnalyses: await reportAnalysesPayload(tenantId, courseIds),
     samples,
     topics,
     updatedAt: new Date().toISOString(),

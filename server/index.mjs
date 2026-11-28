@@ -41,6 +41,7 @@ import { publicKnowledgeLibrary, publishedKnowledgePassage } from './services/kb
 import { listCourseQuestions, listMyQuestions, createCourseQuestion, getQuestion, listAnswers, createAnswer, updateAnswer, listAnswerRevisions, notifyQuestionTeachers } from './services/questions.mjs';
 import { list as listNotifications, listAfter, markAllRead, markRead, startNotificationListener, stopNotificationListener, subscribeNotifications, unreadCount } from './services/notifications.mjs';
 import { ensureCourseReviewPlans, listCourseReviewPlans, startCourseReviewPlanScheduler } from './services/course-review.mjs';
+import { studentLearningAnalysis, generateStudentLearningAnalysis } from './services/learning-analysis.mjs';
 import { attendanceCheckinQr, closeAttendanceCheckin, startAttendanceCheckin, studentActiveAttendanceCheckins, submitAttendanceCheckin, teacherAttendanceCheckinView } from './services/attendance-checkins.mjs';
 import { recordNewsRead } from './services/news-reads.mjs';
 import { createFile, completeFileUpload, createFileUploadIntent, deleteFile, filePath, getFile, getFileDownload, listFiles, notificationPreferences, updateNotificationPreferences } from './services/files.mjs';
@@ -1400,6 +1401,17 @@ async function handleApi(request, response, url) {
     const courseId = courseReviewPlansMatch[1];
     if (method === 'GET') return sendJson(response, 200, await listCourseReviewPlans(user, courseId));
     return sendJson(response, 200, await ensureCourseReviewPlans(user, courseId));
+  }
+
+  const learningAnalysisMatch = pathname.match(/^\/api\/courses\/([^/]+)\/students\/([^/]+)\/learning-analysis$/);
+  if (learningAnalysisMatch && (method === 'GET' || method === 'POST')) {
+    if (method === 'POST') checkOrigin(request);
+    const { user } = await requireUser(request);
+    const courseId = decodeURIComponent(learningAnalysisMatch[1]);
+    const studentId = decodeURIComponent(learningAnalysisMatch[2]);
+    if (method === 'GET') return sendJson(response, 200, await studentLearningAnalysis(user, courseId, studentId));
+    await readBody(request);
+    return sendJson(response, 200, await generateStudentLearningAnalysis(user, courseId, studentId));
   }
 
   if (pathname === '/api/calendar' && method === 'GET') {
