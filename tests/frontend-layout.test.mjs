@@ -228,6 +228,10 @@ test('全站下拉、移动操作收纳与组件权重修正', () => {
   assert.doesNotMatch(workspace, /\.sidebar\{inset-block-start:0;block-size:100dvh/);
   assert.ok(teacher.includes('class="voice-composer"'));
   assert.ok(teacher.includes('class="card-menu"'));
+  assert.ok(teacher.includes('class="panel clickable course-card"'));
+  assert.match(workspace, /\.card-menu\{[^}]*position:relative/);
+  assert.match(workspace, /\.card-menu-menu\{[^}]*position:absolute;[^}]*bottom:calc\(100% \+ 6px\)/);
+  assert.match(workspace, /\.course-card>\.panel-body\{overflow:visible\}/);
   assert.ok(teacher.includes('class="course-hero-meta"'));
   assert.ok(teacher.includes("barWidth:'61%'"));
   assert.ok(teacher.includes('function handleAttendClassMenuKeydown(event)'));
@@ -483,6 +487,23 @@ test('补学任务展示真实课次并以可用路由打开通知目标', () =>
   assert.ok(teacher.includes('x.sessionStartsAt||x.startedAt'));
 });
 
+test('章节研学内嵌数字马院官方地图', () => {
+  assert.ok(fieldwork.includes("const DIGITAL_MARXISM_MAP_URL='https://sjjx.moocpeople.cn/#/map/footprint'"));
+  assert.ok(fieldwork.includes('function learningDigitalMapHtml'));
+  assert.ok(fieldwork.includes('<details class="learning-digital-map" open>'));
+  assert.ok(fieldwork.includes('src="${DIGITAL_MARXISM_MAP_URL}"'));
+  assert.ok(fieldwork.includes('digitalMap=learningDigitalMapHtml(selector)'));
+  assert.ok(fieldwork.includes('class="learning-digital-map-tools"'));
+  assert.ok(fieldwork.includes('${selector}<a class="btn btn-ghost btn-sm"'));
+  assert.ok(fieldwork.includes('onclick="event.stopPropagation()"'));
+  assert.doesNotMatch(fieldwork, /learning-digital-map-toolbar/);
+  assert.ok(fieldwork.includes('${heading}${digitalMap}'));
+  assert.ok(fieldwork.includes('title="数字马院研学地图"'));
+  assert.ok(fieldwork.includes('<summary><span>数字马院研学地图</span><span class="learning-digital-map-tools"'));
+  assert.doesNotMatch(fieldwork, /官方外部资源|由“新时代实践教育服务平台”提供|创建章节路线|该章节还没有路线/);
+  assert.match(workspace, /\.learning-digital-map-frame\{[^}]*inline-size:100%/);
+});
+
 test('教师台当前课程依据真实课次选择，考勤说明使用缩略查看按钮', () => {
   const teacher = readFileSync(new URL('../public/assets/app.teacher.js', import.meta.url), 'utf8');
   assert.ok(teacher.includes('function teacherCurrentCourse(now=new Date())'));
@@ -511,6 +532,14 @@ test('教师台当前课程依据真实课次选择，考勤说明使用缩略�
   assert.ok(teacher.includes('role="listbox"'));
   assert.doesNotMatch(teacher, /<select aria-label="考勤班级"/);
   assert.ok(teacher.includes("onclick=\"goVoiceRecord()\""));
+});
+
+test('对话式进度历史使用可复用状态组件', () => {
+  assert.ok(teacher.includes('function progressStatusBadge'));
+  assert.ok(teacher.includes("const tones={'已完成':'green','下次课':'gold','待补齐':'red'}"));
+  assert.ok(teacher.includes('class="progress-history-items"'));
+  assert.ok(teacher.includes('${progressStatusBadge(x.status)}'));
+  assert.doesNotMatch(teacher, /x\.class\+'：'\+x\.chapter/);
 });
 
 test('学习页、研学地图、考勤日历与学情图表完成交互改造', () => {

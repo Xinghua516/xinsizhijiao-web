@@ -393,6 +393,10 @@ async function saveProgressDraft(){
     toast('进度记录已保存');
   }catch(e){toast('保存失败：'+(e.message||'请稍后重试'));}
 }
+function progressStatusBadge(status){
+  const tones={'已完成':'green','下次课':'gold','待补齐':'red'};
+  return `<span class="tag ${tones[status]||'gray'}">${esc(status||'待补齐')}</span>`;
+}
 function renderProgressHistory(){
   const box=$('#progressHistory');if(!box)return;
   const logs=(state.data.chat_logs||[]).filter(l=>l&&l.kind==='progress');
@@ -400,9 +404,10 @@ function renderProgressHistory(){
   box.innerHTML=`<div class="small bold mt16">历史进度记录</div>`+logs.map(l=>{
     let items=[];try{const parsed=JSON.parse(l.content);items=Array.isArray(parsed)?parsed:(parsed.rows||[]);}catch(e){}
     const dt=l.created_at?String(l.created_at).replace('T',' ').slice(0,16):'';
+    const rows=items.length?`<div class="progress-history-items">${items.map(x=>`<div class="progress-history-item"><span class="progress-history-class">${esc(x.class||'未标注班级')}</span><span class="progress-history-chapter">${esc(x.chapter||'未标注章节')}</span>${progressStatusBadge(x.status)}</div>`).join('')}</div>`:'<span class="small muted">无有效进度内容</span>';
     return `<div class="list-row"><span class="lr-mark"></span><div class="lr-main">
       <div class="lr-title">${items.length} 条进度更新${dt?' · '+esc(dt):''}</div>
-      <div class="lr-sub">${esc(items.map(x=>x.class+'：'+x.chapter+'（'+x.status+'）').join('；'))}</div>
+      <div class="lr-sub">${rows}</div>
     </div></div>`;
   }).join('');
 }
@@ -417,7 +422,7 @@ ${head('课程与班级','',`
   <button class="btn btn-primary" onclick="openAddCourse()">${ico('plus')}新增课程</button>`)}
 <div class="grid-3">
   ${courses.length?courses.map((c,i)=>{
-    return `<div class="panel clickable" onclick="openCourseManager('${c.id}',this)"><div class="panel-body">
+    return `<div class="panel clickable course-card" onclick="openCourseManager('${c.id}',this)"><div class="panel-body">
       <div class="course-card-head"><div class="course-card-title">${esc(c.name)}</div><span class="tag ${c.status==='active'?'red':c.status==='completed'?'green':'gray'}">${esc(courseStatusLabel(c.status))}</span></div>
       <div class="small muted mt8">${esc(c.code||'—')} · ${esc(c.schedule||'未设置时间')}</div>
       <div class="divider"></div>
