@@ -1,0 +1,160 @@
+# 生产部署：应用 + PostgreSQL 18 + MinIO + Caddy（DNSPod DNS-01 证书）
+# 使用前复制 .env.production.example 为 .env.production 并填写。
+# 启动：docker compose -f compose.prod.yaml --env-file .env.production up -d --build
+# 设计约束：不占用 80/443，不影响服务器上已有的个人网站。
+
+name: xinsizhijiao
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    image: xinsizhijiao-db:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-xinsizhijiao}
+      POSTGRES_USER: ${DB_USER:-xszj_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?请在 .env.production 设置 DB_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/pgssl/server.crt
+      - -c
+      - ssl_key_file=/pgssl/server.key
+      - -c
+      - shared_buffers=192MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=50
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - pgssl:/pgssl
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    mem_limit: 640m
+    shm_size: 256mb
+    logging: *default-logging
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?请在 .env.production 设置 MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在 .env.production 设置 MINIO_ROOT_PASSWORD}
+      MINIO_BROWSER: "off"
+      MINIO_API_CORS_ALLOW_ORIGIN: https://${APP_HOST}:9443
+      TZ: Asia/Shanghai
+    volumes:
+      - miniodata:/data
+    mem_limit: 320m
+    logging: *default-logging
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      - minio
+    restart: "no"
+    entrypoint: ["/bin/sh", "/init/init.sh"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      OBJECT_STORAGE_BUCKET: ${OBJECT_STORAGE_BUCKET:-xinsizhijiao}
+      OBJECT_STORAGE_ACCESS_KEY: ${OBJECT_STORAGE_ACCESS_KEY:?请在 .env.production 设置 OBJECT_STORAGE_ACCESS_KEY}
+      OBJECT_STORAGE_SECRET_KEY: ${OBJECT_STORAGE_SECRET_KEY:?请在 .env.production 设置 OBJECT_STORAGE_SECRET_KEY}
+    volumes:
+      - ./docker/minio/init.sh:/init/init.sh:ro
+    mem_limit: 64m
+    logging: *default-logging
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: xinsizhijiao:prod
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "4173"
+      STATIC_ROOT: /app/dist
+      KNOWLEDGE_RESOURCE_ROOT: /knowledge
+      KNOWLEDGE_CATALOG_PATH: /knowledge/data/knowledge/public-catalog.json
+      KNOWLEDGE_SEARCH_INDEX_PATH: /knowledge/data/knowledge/public-search-index.json
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_SSL_MODE: require
+      OBJECT_STORAGE_ENDPOINT: https://${APP_HOST:?请在 .env.production 设置 APP_HOST}:10443
+      TZ: Asia/Shanghai
+      NODE_OPTIONS: --max-old-space-size=512
+    # 服务器自身访问对象存储走宿主机已发布端口，避免云主机回环公网 IP 失败
+    extra_hosts:
+      - "${APP_HOST:?}:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    volumes:
+      - type: bind
+        source: "${KNOWLEDGE_HOST_PATH:?请设置 KNOWLEDGE_HOST_PATH 为服务器上仓库根目录绝对路径}"
+        target: /knowledge
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    logging: *default-logging
+
+  caddy:
+    build:
+      context: .
+      dockerfile: docker/caddy/Dockerfile
+    image: xinsizhijiao-caddy:dnspod
+    restart: unless-stopped
+    depends_on:
+      - app
+      - minio
+    ports:
+      - "9443:9443"
+      - "10443:10443"
+    environment:
+      APP_HOST: ${APP_HOST:?请在 .env.production 设置 APP_HOST}
+      DNSPOD_TOKEN: ${DNSPOD_TOKEN:?请在 .env.production 设置 DNSPOD_TOKEN}
+      TZ: Asia/Shanghai
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    mem_limit: 96m
+    logging: *default-logging
+
+volumes:
+  pgdata:
+  pgssl:
+  miniodata:
+  caddydata:
+  caddyconfig:

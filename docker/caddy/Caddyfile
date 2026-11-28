@@ -1,0 +1,21 @@
+# 仅监听 9443（应用）与 10443（对象存储），不占用 80/443。
+# 证书通过 DNSPod DNS-01 自动申请与续期，无需公网 80/443 验证。
+{
+	auto_https disable_redirects
+}
+
+https://{$APP_HOST}:9443 {
+	tls {
+		dns dnspod {$DNSPOD_TOKEN}
+	}
+	reverse_proxy app:4173 {
+		flush_interval -1
+	}
+}
+
+https://{$APP_HOST}:10443 {
+	tls {
+		dns dnspod {$DNSPOD_TOKEN}
+	}
+	reverse_proxy minio:9000
+}
