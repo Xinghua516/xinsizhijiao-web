@@ -4,6 +4,7 @@ import { accessibleCourseIds, assertCourseAccess, assertRole, canManageQuestion,
 import { courseSession, isoDateInZone, isoTime, localDateTime } from './learning-common.mjs';
 import { listAnswers as listAnswersFormal, createAnswer as createAnswerFormal, updateAnswer as updateAnswerFormal } from './questions.mjs';
 import { notify } from './notifications.mjs';
+import { publicKnowledgeLibrary } from './kb-files.mjs';
 
 const parseJson = (value, fallback) => {
   try { return JSON.parse(value); } catch { return fallback; }
@@ -617,7 +618,7 @@ export async function calendarEvents(user, from, to) {
   return [...sessions, ...exams, ...reminders].sort((a, b) => String(a.start_at).localeCompare(String(b.start_at)));
 }
 
-async function notifyNewRemedialTasks(tenantId, courseId, detail, tasks) {
+async function notifyNewRemedialTasks(tenantId, courseId, sessionId, detail, tasks) {
   if (!tasks.length) return;
   const users = await all('SELECT id, notification_preferences_json FROM users WHERE tenant_id = ? AND id = ANY(?::text[])', tenantId, tasks.map((task) => task.student_user_id));
   const preferences = new Map(users.map((row) => [row.id, parseJson(row.notification_preferences_json, {})]));
@@ -627,7 +628,7 @@ async function notifyNewRemedialTasks(tenantId, courseId, detail, tasks) {
     await notify({
       tenantId, userId: task.student_user_id,
       title: '新增缺课补学任务', detail, eventType: 'remedial.assigned', courseId,
-      entityType: 'remedial_task', entityId: task.id, href: `#/s-learning?course=${encodeURIComponent(task.course_id)}&session=${encodeURIComponent(task.course_session_id)}&task=${encodeURIComponent(task.id)}&tab=remedial`,
+      entityType: 'remedial_task', entityId: task.id, href: `#/s-learning?course=${encodeURIComponent(courseId)}&session=${encodeURIComponent(sessionId)}&task=${encodeURIComponent(task.id)}&tab=remedial`,
       dedupeKey: `remedial-task:${task.id}:v${task.notification_version}`,
     });
   }
@@ -714,7 +715,27 @@ export async function listSessionAttendance(user, courseId, sessionId, classId) 
 }
 
 export async function saveSessionAttendance(user, courseId, sessionId, payload) {
-  return await saveAttendance(user, { courseId, courseSessionId: sessionId, classId: payload?.classId, records: payload?.records }, { sessionDto: true });
+  return await saveAttendance(user, { courseId, courseSessionId: sessionId, classId: payload?.classId, records: payload?.records },
+    { sessionDto: true, notifyChanges: payload?.notifyChanges !== false });
+}
+
+function remedialCoursewareResources() {
+  const library = publicKnowledgeLibrary();
+  const documents = new Map();
+  for (const passage of library.passages) {
+    if (passage.sourceType !== 'courseware' || documents.has(passage.documentId)) continue;
+    documents.set(passage.documentId, passage);
+  }
+  return [...documents.values()]
+    .sort((a, b) => Number(a.ch ?? a.code ?? 0) - Number(b.ch ?? b.code ?? 0)
+      || String(a.code || '').localeCompare(String(b.code || '')))
+    .slice(0, 20)
+    .map((passage, index) => ({
+      kind: 'knowledge', id: passage.id,
+      version: passage.documentVersion || library.documents.get(passage.documentId)?.version || '',
+      label: passage.documentTitle || passage.title || '课程课件',
+      sortOrder: index,
+    }));
 }
 
 function attendanceDetailDto(row, records) {
@@ -804,7 +825,7 @@ export async function correctAttendance(user, attendanceId, payload = {}) {
   });
 }
 
-export async function saveAttendance(user, payload, { sessionDto = false } = {}) {
+export async function saveAttendance(user, payload, { sessionDto = false, notifyChanges = true } = {}) {
   assertRole(user, ['teacher', 'admin']);
   const courseId = payload.courseId || await defaultCourseId(user);
   const classId = payload.classId;
@@ -892,8 +913,17 @@ export async function saveAttendance(user, payload, { sessionDto = false } = {})
         AND status IN (${unfinishedRemedialStatusSql})
       RETURNING id, student_user_id, status, updated_at`, tenantId, courseId, session.id,
     [...rosterIds].filter((studentId) => !absentInSession.has(studentId)), ...unfinishedRemedialStatuses);
+    const courseware = [...created, ...renewed].length ? remedialCoursewareResources() : [];
+    for (const task of [...created, ...renewed]) {
+      for (const resource of courseware) {
+        await run(`INSERT INTO remedial_task_resources(id, tenant_id, task_id, resource_kind, resource_id, resource_version, label, sort_order)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (task_id, resource_kind, resource_id, resource_version) DO NOTHING`,
+        newId(), tenantId, task.id, resource.kind, resource.id, resource.version, resource.label, resource.sortOrder);
+      }
+    }
     const remedialDispatch = { created: created.length, renewed: renewed.length, cancelled: cancelled.length };
-    await notifyNewRemedialTasks(tenantId, courseId, `${roster.courseName} · ${session.starts_at} · 请完成补学任务并提交学习证据。`, [...created, ...renewed]);
+    const sessionLabel = localDateTime(session.starts_at, session.timezone || 'Asia/Shanghai').replace(',', '').slice(0, 16);
+    await notifyNewRemedialTasks(tenantId, courseId, session.id, `${roster.courseName} · ${sessionLabel} · 请完成补学任务并提交学习证据。`, [...created, ...renewed]);
     for (const task of cancelled) {
       await notify({
         tenantId, userId: task.student_user_id,
@@ -903,14 +933,16 @@ export async function saveAttendance(user, payload, { sessionDto = false } = {})
         dedupeKey: `remedial:${task.id}:cancelled:v${isoTime(task.updated_at)}`,
       });
     }
-    for (const row of statusChanges) {
-      await notify({
-        tenantId, userId: row.user_id,
-        title: '考勤状态已更新', detail: attendanceStatusLabels[row.status],
-        eventType: 'attendance.changed', courseId, entityType: 'attendance_record', entityId: row.id,
-        href: `#/s-preview?course=${encodeURIComponent(courseId)}&session=${encodeURIComponent(session.id)}`,
-        dedupeKey: `attendance:${row.id}:${row.status}:v${isoTime(row.updated_at)}`,
-      });
+    if (notifyChanges) {
+      for (const row of statusChanges) {
+        await notify({
+          tenantId, userId: row.user_id,
+          title: '考勤状态已更新', detail: attendanceStatusLabels[row.status],
+          eventType: 'attendance.changed', courseId, entityType: 'attendance_record', entityId: row.id,
+          href: `#/s-preview?course=${encodeURIComponent(courseId)}&session=${encodeURIComponent(session.id)}`,
+          dedupeKey: `attendance:${row.id}:${row.status}:v${isoTime(row.updated_at)}`,
+        });
+      }
     }
     if (changed.length) {
       const events = changed.map((row) => ({ id: newId(), user_id: row.user_id,

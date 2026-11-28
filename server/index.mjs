@@ -40,6 +40,7 @@ import { deleteKnowledgeResource, getPublishedKnowledgeResource, getPublishedKno
 import { publicKnowledgeLibrary, publishedKnowledgePassage } from './services/kb-files.mjs';
 import { listCourseQuestions, listMyQuestions, createCourseQuestion, getQuestion, listAnswers, createAnswer, updateAnswer, listAnswerRevisions, notifyQuestionTeachers } from './services/questions.mjs';
 import { list as listNotifications, listAfter, markAllRead, markRead, startNotificationListener, stopNotificationListener, subscribeNotifications, unreadCount } from './services/notifications.mjs';
+import { ensureCourseReviewPlans, listCourseReviewPlans, startCourseReviewPlanScheduler } from './services/course-review.mjs';
 import { attendanceCheckinQr, closeAttendanceCheckin, startAttendanceCheckin, studentActiveAttendanceCheckins, submitAttendanceCheckin, teacherAttendanceCheckinView } from './services/attendance-checkins.mjs';
 import { recordNewsRead } from './services/news-reads.mjs';
 import { createFile, completeFileUpload, createFileUploadIntent, deleteFile, filePath, getFile, getFileDownload, listFiles, notificationPreferences, updateNotificationPreferences } from './services/files.mjs';
@@ -63,6 +64,7 @@ console.log(`AI 服务：${aiInfo.provider} · ${aiInfo.model} · ${aiInfo.confi
 await pruneAuthRateLimits();
 await withDatabaseContext({ bypassRls: true }, () => syncAllReminderJobs());
 await startNotificationListener().catch((error) => console.error('通知监听启动失败，将由数据库轮询兜底：', error.message));
+if (config.nodeEnv !== 'test') startCourseReviewPlanScheduler();
 if (applied.length) console.log(`数据库迁移完成：${applied.join(', ')}`);
 
 const mimeTypes = {
@@ -1389,6 +1391,15 @@ async function handleApi(request, response, url) {
     const { user } = await requireUser(request);
     const body = await readBody(request);
     return sendJson(response, 200, await updateAnswer(user, answerMatch[1], body.content));
+  }
+
+  const courseReviewPlansMatch = pathname.match(/^\/api\/courses\/([^/]+)\/review-plans(?:\/ensure)?$/);
+  if (courseReviewPlansMatch && (method === 'GET' || method === 'POST')) {
+    if (method === 'POST') checkOrigin(request);
+    const { user } = await requireUser(request);
+    const courseId = courseReviewPlansMatch[1];
+    if (method === 'GET') return sendJson(response, 200, await listCourseReviewPlans(user, courseId));
+    return sendJson(response, 200, await ensureCourseReviewPlans(user, courseId));
   }
 
   if (pathname === '/api/calendar' && method === 'GET') {

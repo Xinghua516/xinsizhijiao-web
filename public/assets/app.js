@@ -137,7 +137,7 @@ const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 /* ================= 渲染框架 ================= */
 function renderNav(){
   const items=NAV[state.role]||[];
-  const badges={'t-class':state.data.dashboard?.attentionCount||0,'t-material':(state.newsBrief||[]).length||0,'s-preview':(state.data.questions||[]).filter(q=>q.is_mine&&q.status==='待回答').length||0,'s-home':(state.data.attendanceCheckins||[]).length||0};
+  const badges={'s-preview':(state.data.questions||[]).filter(q=>q.is_mine&&q.status==='待回答').length||0,'s-home':(state.data.attendanceCheckins||[]).length||0};
   const focusedPage=$('#navMenu').contains(document.activeElement)?document.activeElement.dataset.page:null;
   const currentItem=items.find(item=>item.id===state.page);
   const adminSection=state.adminTab||'overview';

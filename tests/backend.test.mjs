@@ -34,6 +34,7 @@ const { addChatMessage, assertChatSession, assertDebateRoundLimit, calendarEvent
 const { createFile, deleteFile, filePath, getFile, listFiles } = await import('../server/services/files.mjs');
 const { runDueNotifications } = await import('../server/services/jobs.mjs');
 const { isoDateInZone } = await import('../server/services/learning-common.mjs');
+const { listCourseReviewPlans } = await import('../server/services/course-review.mjs');
 const { chat, generatePaper, reviewSubmission, providerInfo } = await import('../server/services/ai.mjs');
 const { headObject } = await import('../server/services/object-storage.mjs');
 const { examLearningSummary, examResultsCsv, exportExamResultsCsv } = await import('../server/services/exam-scores.mjs');
@@ -540,6 +541,10 @@ test('日历读取真实课次与考试， Bootstrap 暴露 submission_id', asyn
   assert.deepEqual(netClasses.map((item) => item.name).sort(), ['网络2401班', '网络2402班']);
   assert.ok(netClasses.every((item) => item.groupClasses.length === 2));
   assert.ok(netClasses.every((item) => !item.group.includes('合班')));
+  assert.ok(netClasses.every((item) => item.startWeek === 1 && item.endWeek === 12));
+  const moldClasses = data.classSchedule.filter((item) => item.groupId === 'group-mold');
+  assert.ok(moldClasses.length > 0);
+  assert.ok(moldClasses.every((item) => item.startWeek === 5 && item.endWeek === 16));
   const netPlan = data.coursePlans['course-101'].groups.find((item) => item.id === 'group-net');
   assert.deepEqual(netPlan.classDetails.map((item) => item.name).sort(), ['网络2401班', '网络2402班']);
   assert.ok(!netPlan.name.includes('合班'));
@@ -547,6 +552,8 @@ test('日历读取真实课次与考试， Bootstrap 暴露 submission_id', asyn
     && Array.isArray(item.class_names) && item.class_names.includes('网络2401班'));
   assert.ok(groupSession);
   assert.deepEqual([...groupSession.class_names].sort(), ['网络2401班', '网络2402班']);
+  const netMonday = data.courseSessions.find((item) => item.group_id === 'group-net' && String(item.starts_at).slice(0, 10) === '2026-09-07');
+  assert.equal(netMonday.location, '6-402');
   assert.equal(data.user.id, teacher.id);
   assert.ok(data.assignments.some((item) => item.submission_id));
 });
@@ -859,6 +866,15 @@ test('缺席生成补学任务；学生提交后须经教师审核才完成', as
     date: isoDateInZone(session.starts_at, session.timezone), records: [{ userId: student.id, status: 'absent' }] });
   const task = (await listRemedialTasks(student, session.id)).items.find((item) => item.status === 'pending');
   assert.ok(task);
+  assert.equal(task.courseSessionStartsAt, new Date(session.starts_at).toISOString());
+  assert.equal(task.courseSessionLocation, session.location || '');
+  assert.ok(task.resources.length >= 18, '缺席后应自动推送课程课件');
+  assert.match(task.resources[0].label, /导论/);
+  assert.match(task.resources.at(-1).label, /第十七章/);
+  const assignedNotice = await get("SELECT href FROM notifications WHERE tenant_id = 'demo' AND user_id = ? AND event_type = 'remedial.assigned' ORDER BY created_at DESC LIMIT 1", student.id);
+  assert.match(assignedNotice.href, /course=course-101/);
+  assert.match(assignedNotice.href, new RegExp('session=' + session.id));
+  assert.doesNotMatch(assignedNotice.href, /undefined/);
   const attachment = await createFile(student, { name: '补学证据.txt', mime: 'text/plain', dataBase64: Buffer.from('补学证据').toString('base64') });
   const first = await completeRemedialTask(student, task.id, { submissionText: '完成补学内容并提交反思。', attachmentIds: [attachment.id] }, 'remedial-review-test-01');
   assert.equal(first.status, 'submitted');
@@ -918,6 +934,26 @@ test('AI 聊天拒绝写入他人会话', async () => {
   assert.equal(saved.thinking, '先核对日期再回答');
   assert.equal(saved.sources[0].url, 'https://news.example.edu/quantum');
   assert.equal((await assertChatSession(teacher, session.id)).id, session.id);
+});
+
+test('结课复习计划只返回学生本人班级的计划', async () => {
+  const teacher = await demoUser();
+  const networkStudentRow = await get(`SELECT u.* FROM users u JOIN class_members cm ON cm.user_id = u.id
+    JOIN classes c ON c.id = cm.class_id WHERE c.code = '网络2401' AND u.tenant_id = 'demo' LIMIT 1`);
+  const otherStudentRow = await get(`SELECT u.* FROM users u JOIN class_members cm ON cm.user_id = u.id
+    JOIN classes c ON c.id = cm.class_id WHERE c.code = '数控2671' AND u.tenant_id = 'demo' LIMIT 1`);
+  await run(`INSERT INTO course_review_plans(id, tenant_id, course_id, scope_key, group_id, class_ids_json, class_names, title, content, ended_at, created_by)
+    VALUES ('review-plan-test', 'demo', 'course-101', 'group:group-net', 'group-net', '["class-06","class-07"]', '网络2401班、网络2402班', '网络班复习计划', '真实复习计划正文', '2026-11-26T00:00:00.000Z', ?)`,
+  teacher.id);
+  try {
+    const networkStudent = await publicUser(networkStudentRow);
+    const otherStudent = await publicUser(otherStudentRow);
+    assert.deepEqual((await listCourseReviewPlans(networkStudent, 'course-101')).items.map((item) => item.id), ['review-plan-test']);
+    assert.deepEqual((await listCourseReviewPlans(otherStudent, 'course-101')).items, []);
+    assert.deepEqual((await listCourseReviewPlans(teacher, 'course-101')).items.map((item) => item.id), ['review-plan-test']);
+  } finally {
+    await run("DELETE FROM course_review_plans WHERE id = 'review-plan-test' AND tenant_id = 'demo'");
+  }
 });
 
 test('思辨讨论按当前会话限制五轮，切换会话后重新计数', async () => {

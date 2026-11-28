@@ -153,7 +153,7 @@ const NotificationStream=(()=>{
     const href=String(item.href||'');
     if(!href.startsWith('#/'))return;
     const target=new URL(href,location.href);
-    const [hashPath,hashQuery='']=target.hash.slice(1).split('?');
+    const [hashPath,hashQuery='']=target.hash.slice(2).split('?');
     const page=hashPath;
     if(!allowedPage(page))return;
     const params=new URLSearchParams(hashQuery);

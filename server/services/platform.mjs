@@ -83,11 +83,14 @@ async function studentsPayload(user, tenantId) {
 async function attendancePayload(user, tenantId) {
   const courseIds = await teacherCourseIds(user);
   if (!courseIds.length) return [];
-  return (await all(`SELECT * FROM attendance WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)})
-    ORDER BY date DESC, started_at DESC NULLS LAST, created_at DESC`, tenantId, ...courseIds)).map((row) => ({
+  return (await all(`SELECT a.*, cs.starts_at AS session_starts_at FROM attendance a
+    LEFT JOIN course_sessions cs ON cs.id = a.course_session_id AND cs.tenant_id = a.tenant_id
+    WHERE a.tenant_id = ? AND a.course_id IN (${placeholders(courseIds)})
+    ORDER BY a.date DESC, a.started_at DESC NULLS LAST, a.created_at DESC`, tenantId, ...courseIds)).map((row) => ({
     id: row.id, d: row.date, c: row.class_name.replace(/班$/, ''), course: row.course_name,
     a: row.expected, p: row.present, abs: row.absent_ids, r: row.remark,
-    startedAt: row.started_at || '', sourceSessionKey: row.source_session_key || '', sourceFile: row.source_file || '',
+    startedAt: row.started_at || '', sessionStartsAt: row.session_starts_at || '',
+    sourceSessionKey: row.source_session_key || '', sourceFile: row.source_file || '',
   }));
 }
 
@@ -133,14 +136,22 @@ async function classSchedulePayload(user, tenantId) {
     const labels = [...new Set(sessions.map(sessionLabel))];
     const exam = await get('SELECT * FROM exams WHERE class_id = ? ORDER BY exam_at DESC, created_at DESC LIMIT 1', row.id);
     const totalWeeks = Number(course?.total_weeks) || 16;
+    const startDate = String(course?.start_date || '');
+    const startTs = startDate ? Date.parse(`${startDate}T00:00:00+08:00`) : NaN;
+    const weekNumbers = Number.isFinite(startTs)
+      ? sessions.map((session) => Math.floor((Date.parse(session.starts_at) - startTs) / (7 * 86400000)) + 1)
+        .filter((week) => Number.isFinite(week) && week > 0)
+      : [];
+    const startWeek = weekNumbers.length ? Math.min(...weekNumbers) : 1;
+    const endWeek = weekNumbers.length ? Math.min(totalWeeks, Math.max(...weekNumbers)) : totalWeeks;
     return {
       id: row.id, course_id: row.course_id, name: row.name, code: row.code, course: course?.name || '',
       grade: row.grade || '', major: row.major || '', capacity: Number(row.capacity) || 0,
-      startWeek: 1, endWeek: totalWeeks, sessions: labels.length ? labels : (course?.schedule ? [course.schedule] : ['时间待定']),
+      startWeek, endWeek, sessions: labels.length ? labels : (course?.schedule ? [course.schedule] : ['时间待定']),
       group: link ? (groupClasses.length > 1 ? groupClasses.map((member) => member.name).join('、') : '单班授课') : '单班授课',
       groupId: group?.id || '', groupClasses, students: Number(row.students) || 0,
       examDate: exam?.exam_at ? exam.exam_at.slice(0, 10) : '', examLabel: exam?.label || '',
-      examWeek: Number(course?.exam_week) || 0, finishWeek: Number(course?.review_week) || totalWeeks,
+      examWeek: Number(course?.exam_week) || 0, finishWeek: endWeek,
     };
   }));
 }

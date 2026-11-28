@@ -470,6 +470,19 @@ test('补学任务允许教师关联课程知识点/视频，学生可从任务�
   assert.ok(remedial.includes("state.role!=='teacher'"));
 });
 
+test('补学任务展示真实课次并以可用路由打开通知目标', () => {
+  const remedial = readFileSync(new URL('../public/assets/app.learning.study.js', import.meta.url), 'utf8');
+  assert.ok(remedial.includes('function learningRemedialSessionText'));
+  assert.ok(remedial.includes('courseSessionStartsAt'));
+  assert.ok(remedial.includes('function learningRemedialDueText'));
+  assert.ok(remedial.includes('learningRemedialSessionText(item)'));
+  assert.ok(notifications.includes("target.hash.slice(2).split('?')"));
+  assert.doesNotMatch(notifications, /target.hash.slice(1)/);
+  assert.ok(notifications.includes("state.notificationTarget=targetState"));
+  assert.ok(notifications.includes("navigateTo(page)"));
+  assert.ok(teacher.includes('x.sessionStartsAt||x.startedAt'));
+});
+
 test('教师台当前课程依据真实课次选择，考勤说明使用缩略查看按钮', () => {
   const teacher = readFileSync(new URL('../public/assets/app.teacher.js', import.meta.url), 'utf8');
   assert.ok(teacher.includes('function teacherCurrentCourse(now=new Date())'));
@@ -537,7 +550,12 @@ test('学习页、研学地图、考勤日历与学情图表完成交互改造',
   assert.match(workspace, /\.kg-network-toolbar \.ts-wrapper\{[^}]*flex:0 0 clamp\(7rem,16cqi,9rem\)/);
   assert.match(workspace, /\.kg-network-toolbar \.ts-wrapper\.single \.ts-control\{[^}]*align-items:center/);
   assert.match(workspace, /\.week-tbl\{min-inline-size:52rem\}/);
-  assert.ok(teacher.includes("const days=['日','一','二','三','四','五','六'], weekdays=[7,1,2,3,4,5,6]"));
+  assert.ok(teacher.includes("const days=['日','一','二','三','四','五','六']"));
+  assert.ok(teacher.includes('return [7,1,2,3,4,5,6].map(day=>dateOfWeek(week,day))'));
+  assert.ok(!app.includes("'t-class':state.data.dashboard?.attentionCount"));
+  assert.ok(teacher.includes('startWeek=Math.max(1,Number(item.startWeek)||1)'));
+  assert.ok(teacher.includes('endWeek=Math.max(startWeek,Number(item.endWeek)'));
+  assert.ok(readFileSync(new URL('../public/assets/app.learning.study.js', import.meta.url), 'utf8').includes('function learningSessionScope(session)'));
   assert.ok(teacher.includes('id="weekScheduleBox"'));
   assert.ok(teacher.includes("class=\"wt-event ${item.kind==='exam'?'exam':'reminder'}\""));
   assert.match(workspace, /\.week-tbl \.wt-row\{grid-template-columns:64px repeat\(7,minmax\(0,1fr\)\)\}/);
@@ -549,6 +567,19 @@ test('学习页、研学地图、考勤日历与学情图表完成交互改造',
   assert.ok(teacher.indexOf('本周课表')<teacher.indexOf('结课 · 复习 · 考试全景'));
   assert.ok(teacher.indexOf('结课 · 复习 · 考试全景')<teacher.indexOf('班级进度对比'));
   assert.ok(teacher.indexOf('班级进度对比')<teacher.indexOf('AI 复习计划'));
+  assert.ok(teacher.includes('/review-plans/ensure'));
+  assert.ok(!teacher.includes('结课班级自动生成并推送'));
+  assert.ok(teacher.includes('<details class="review-plan-card">'));
+  assert.ok(teacher.includes('AI生成</span>'));
+  assert.match(workspace, /\.review-plan-card>summary\{[^}]*cursor:pointer/);
+  const studentSource = readFileSync(new URL('../public/assets/app.student.js', import.meta.url), 'utf8');
+  assert.ok(studentSource.includes("AFTER['s-review']=()=>{void loadStudentReviewPlans();};"));
+  assert.ok(studentSource.includes('/review-plans`'));
+  assert.ok(studentSource.includes('结课复习计划'));
+  assert.ok(teacher.includes('const completed=sessions.filter(session=>Date.parse(session.ends_at)<=nowValue)'));
+  assert.ok(teacher.includes("xAxis:{type:'category',data:rows.map(row=>row.name)"));
+  assert.ok(teacher.includes("yAxis:{type:'value',min:0,max:100,interval:25"));
+  assert.ok(!teacher.includes('function genReviewPlans()'));
   assert.match(teacher, /series:\[\{name:'权重占比'[^}]*barWidth:'61%'/);
   assert.ok(teacher.includes("barWidth:'61%'"));
   assert.ok(teacher.includes("xAxis:{type:'category',data:topics.map(row=>row[0])"));

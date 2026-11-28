@@ -608,7 +608,7 @@ function isPastWeekSession(group,member,day,now=new Date()){
 }
 /* 按周日至周六、1-2/3-4/5-6/7-8节渲染周课表，并合并考试与提醒 */
 function weekScheduleHTML(week,groups,events=[]){
-  const days=['日','一','二','三','四','五','六'], weekdays=[7,1,2,3,4,5,6], slots=['1-2节','3-4节','5-6节','7-8节'],now=new Date();
+  const days=['日','一','二','三','四','五','六'], slots=['1-2节','3-4节','5-6节','7-8节'],now=new Date();
   const weekDates=calendarWeekDates(week);
   const dateSet=new Set(weekDates.filter(Boolean));
   const colors={net:'red',iot:'blue',nc:'gold',mold:'green'};
@@ -671,14 +671,13 @@ PAGES_T['t-calendar']=function(){
   const totalWeeks=teachingWeekTotal();
   const range=calendarWeekRange(week);
   const compactDate=value=>value?value.slice(5).replace('-','/'):'';
-  const weekDateText=range.start&&range.end?`${compactDate(range.start)}–${compactDate(range.end)}`:'';
   const hasAnchor=Boolean(plan.anchor?.date);
   const thisWeek=week===currentTeachingWeek();
   const examSummary=sched.slice(0,4).map(item=>`${esc(item.name)}：${esc(item.examLabel||'待安排')}`).join('；');
   return `
 ${head('课表与安排')}
 <div class="calendar-stack">
-<div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>${thisWeek?'本周课表':`第 ${week} 周课表`}<span class="sub">${weekDateText?weekDateText+' · ':''}课程、上课地点、考试与提醒 · 点击课次可编辑</span></div>
+<div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>${thisWeek?'本周课表':`第 ${week} 周课表`}</div>
   ${hasAnchor?`<div class="calendar-week-nav" role="group" aria-label="切换教学周">
     <button type="button" class="btn btn-sm btn-ghost" onclick="shiftCalendarWeek(-1)" ${week<=1?'disabled':''} aria-label="上一周">${ico('chevron','calendar-week-prev')}</button>
     <span class="calendar-week-label">第 ${week} / ${totalWeeks} 周</span>
@@ -709,32 +708,44 @@ ${head('课表与安排')}
   <div id="calendarProgressChart" class="workspace-chart" style="--chart-min:15rem" role="img" aria-label="${sched.length} 个班实际与计划进度对比"></div>
 </div></div>
 
-<div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>AI 复习计划<span class="sub">按班级考试节点分层生成</span></div><button class="btn btn-sm btn-primary" onclick="genReviewPlans()">${ico('spark')}生成复习计划</button></div>
-  <div class="panel-body" id="reviewPlanBox"><div class="empty" style="padding:22px;text-align:center;color:#999">点击“生成复习计划”，按班级结课与考试节点生成复习安排。</div></div></div>
+<div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>AI 复习计划</div><button class="btn btn-sm btn-ghost" onclick="loadCourseReviewPlans(true)">${ico('refresh')}刷新</button></div>
+  <div class="panel-body" id="reviewPlanBox"><div class="empty" style="padding:22px;text-align:center;color:#999">正在检查已结课班级…</div></div></div>
 </div>`;};
 
-AFTER['t-calendar']=()=>loadCalendarEvents();
+AFTER['t-calendar']=()=>{loadCalendarEvents();void loadCourseReviewPlans();};
 function mountCalendarProgressChart(){
   const sched=state.data.classSchedule||[],plan=state.data.coursePlan||{};
   const now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
   const currentWeek=weekOfDate(today);
+  const nowValue=now.valueOf();
   const rows=sched.map(item=>{
-    const course=(state.data.courses||[]).find(row=>row.id===item.course_id);
-    const actual=Number(course?.progress||0);
-    const planned=plan.totalWeeks?Math.min(100,Math.round((currentWeek||item.startWeek||1)/plan.totalWeeks*100)):0;
-    return {name:item.name,actual,planned};
+    const startWeek=Math.max(1,Number(item.startWeek)||1);
+    const endWeek=Math.max(startWeek,Number(item.endWeek)||Number(plan.totalWeeks)||16);
+    const week=currentWeek||startWeek;
+    const planned=Math.min(100,Math.max(0,Math.round((week-startWeek+1)/(endWeek-startWeek+1)*100)));
+    const sessions=(state.data.courseSessions||[]).filter(session=>String(session.course_id)===String(item.course_id)
+      && (item.groupId?String(session.group_id)===String(item.groupId):String(session.class_id)===String(item.id)));
+    const completed=sessions.filter(session=>Date.parse(session.ends_at)<=nowValue).length;
+    const actual=sessions.length?Math.round(completed/sessions.length*100):0;
+    return {name:item.name,actual,planned,completed,total:sessions.length};
   });
   mountWorkspaceChart('calendarProgressChart',{
     animationDuration:500,
     animationEasing:'cubicOut',
     legend:{top:2,right:0,icon:'roundRect',itemWidth:12,itemHeight:8,itemGap:16,textStyle:{color:VIZ_THEME.ink2,fontSize:12}},
-    grid:{left:4,right:42,top:34,bottom:6,containLabel:true},
-    tooltip:vizTooltip({trigger:'axis',valueFormatter:value=>value+'%'}),
-    xAxis:{type:'value',min:0,max:100,interval:25,axisLine:{show:false},axisTick:{show:false},axisLabel:{color:VIZ_THEME.ink3,fontSize:12,formatter:'{value}%'},splitLine:{lineStyle:{color:VIZ_THEME.grid,type:'solid'}}},
-    yAxis:{type:'category',inverse:true,data:rows.map(row=>row.name),axisTick:{show:false},axisLine:{lineStyle:{color:VIZ_THEME.axis}},axisLabel:{color:VIZ_THEME.ink2,fontSize:12,margin:10}},
+    grid:{left:8,right:14,top:40,bottom:8,containLabel:true},
+    tooltip:vizTooltip({trigger:'axis',axisPointer:{type:'shadow'},formatter:params=>{
+      const row=rows[params?.[0]?.dataIndex]||{};
+      return `${esc(row.name)}<br>已完成课次：${row.completed}/${row.total}（${row.actual}%）<br>计划进度：${row.planned}%`;
+    }}),
+    xAxis:{type:'category',data:rows.map(row=>row.name),axisTick:{show:false},axisLine:{lineStyle:{color:VIZ_THEME.axis}},
+      axisLabel:{interval:0,color:VIZ_THEME.ink2,fontSize:11,formatter:value=>String(value).replace(/班$/,'')}},
+    yAxis:{type:'value',min:0,max:100,interval:25,axisLine:{show:false},axisTick:{show:false},
+      axisLabel:{color:VIZ_THEME.ink3,fontSize:11,formatter:'{value}%'},splitLine:{lineStyle:{color:VIZ_THEME.grid,type:'solid'}}},
     series:[
-      {name:'实际进度',type:'bar',data:rows.map(row=>row.actual),barMaxWidth:10,barGap:'28%',itemStyle:{color:VIZ_THEME.primary,borderRadius:[0,4,4,0]},label:{show:true,position:'right',distance:6,color:VIZ_THEME.ink,fontSize:12,fontWeight:600,formatter:'{c}%'}},
-      {name:'计划进度',type:'bar',data:rows.map(row=>row.planned),barMaxWidth:10,itemStyle:{color:VIZ_THEME.secondary,borderRadius:[0,4,4,0]}}
+      {name:'实际进度',type:'bar',data:rows.map(row=>row.actual),barMaxWidth:26,itemStyle:{color:VIZ_THEME.primary,borderRadius:[4,4,0,0]},
+        label:{show:true,position:'top',distance:6,color:VIZ_THEME.ink,fontSize:11,fontWeight:600,formatter:'{c}%'}},
+      {name:'计划进度',type:'bar',data:rows.map(row=>row.planned),barMaxWidth:26,itemStyle:{color:VIZ_THEME.secondary,borderRadius:[4,4,0,0]}}
     ]
   });
 }
@@ -770,21 +781,35 @@ function calendarEventClassNames(event){
   }
   return [event.title].filter(Boolean);
 }
-/* 生成分班复习计划：真实调用大模型 */
-async function genReviewPlans(){
-  const box=$('#reviewPlanBox');if(!box)return;
-  box.innerHTML='<div class="empty" style="padding:30px;text-align:center;color:#999">'+ico('spark')+' 正在整理各班复习计划…</div>';
-  const sched=state.data.classSchedule||[];
+const reviewPlanCache={courseId:'',items:null,errors:[],loading:false};
+function reviewPlanHTML(data){
+  const items=Array.isArray(data.items)?data.items:[];
+  const errors=Array.isArray(data.errors)?data.errors:[];
+  const planHtml=items.map(plan=>`<details class="review-plan-card">
+    <summary class="review-plan-card-head"><div><b>${esc(plan.classNames||'教学组')}</b><span class="sub">结课 ${esc(String(plan.endedAt||'').slice(0,10))}</span><span class="tag gray">AI生成</span></div><span class="tag green">已推送 ${Number(plan.recipientCount)||0} 人</span></summary>
+    <div class="review-plan">${esc(plan.content||'').split(/\r?\n/).filter(line=>line.trim()).map(line=>`<div class="rp-line">${line}</div>`).join('')}</div>
+  </details>`).join('');
+  const errorHtml=errors.length?`<div class="auth-error" role="alert">${errors.map(error=>esc(`${error.className}：${error.message}`)).join('<br>')}</div>`:'';
+  if(!planHtml&&!errorHtml)return '<div class="empty" style="padding:22px;text-align:center;color:#999">暂无已结课班级。结课后将自动生成并推送复习计划。</div>';
+  return `${planHtml}${errorHtml}`;
+}
+async function loadCourseReviewPlans(force=false){
+  const course=currentCourse();
+  const box=$('#reviewPlanBox');
+  if(!course?.id||!box)return;
+  if(!force&&reviewPlanCache.courseId===String(course.id)&&Array.isArray(reviewPlanCache.items)){box.innerHTML=reviewPlanHTML(reviewPlanCache);return;}
+  if(reviewPlanCache.loading&&reviewPlanCache.courseId===String(course.id))return;
+  reviewPlanCache.courseId=String(course.id);reviewPlanCache.items=null;reviewPlanCache.errors=[];reviewPlanCache.loading=true;
+  box.innerHTML='<div class="empty" style="padding:30px;text-align:center;color:#999">'+ico('spark')+' 正在检查结课班级并生成复习计划…</div>';
   try{
-    const clsDesc=sched.map(c=>`${c.name}（${c.students}人，${c.examLabel||('第'+c.examWeek+'周考试')}）`).join('；');
-    const now=new Date();const today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-    const currentWeek=weekOfDate(today)||'未知';
-    const sys='你是高校思政课复习备考助教。请为《习近平新时代中国特色社会主义思想概论》制定分班复习计划。当前为第'+currentWeek+'周，共'+sched.length+'个班：'+clsDesc+'。要求：按班级给出复习重点、课时安排建议、AI可提供的支持。立场正确、依据教材，不编造具体数据。用中文，每段以「【班级名】」开头，段落之间换行。';
-    const text=await askLLM(sys,[{role:'user',content:'生成'+sched.length+'个班的分层复习计划'}]);
-    state.reviewPlan=text;
-    box.innerHTML=`<div class="review-plan">${esc(text).split('\n').filter(x=>x.trim()).map(x=>`<div class="rp-line">${x}</div>`).join('')}</div>`;
-    toast('复习计划已生成');
-  }catch(e){box.innerHTML='<div class="empty" style="padding:30px;text-align:center;color:#b00">生成失败：'+esc(e.message||'模型暂不可用')+'　<button class="btn btn-sm btn-ghost" onclick="genReviewPlans()">重试</button></div>';}
+    const data=await api(`/api/courses/${encodeURIComponent(course.id)}/review-plans/ensure`,{method:'POST',body:'{}',timeoutMs:180000});
+    if(String(currentCourse()?.id||'')!==String(course.id))return;
+    reviewPlanCache.items=Array.isArray(data.items)?data.items:[];reviewPlanCache.errors=Array.isArray(data.errors)?data.errors:[];
+    box.innerHTML=reviewPlanHTML(reviewPlanCache);
+    if(Number(data.generated)>0)toast(`已生成并推送 ${Number(data.generated)} 份结课复习计划`);
+  }catch(error){
+    if(String(currentCourse()?.id||'')===String(course.id))box.innerHTML=`<div class="empty" style="padding:30px;text-align:center;color:#b00">复习计划生成失败：${esc(error.message||'请稍后重试')}<div class="mt12"><button class="btn btn-sm btn-ghost" onclick="loadCourseReviewPlans(true)">重试</button></div></div>`;
+  }finally{reviewPlanCache.loading=false;}
 }
 
 /* Course-session attendance: authoritative class/session IDs and roster from APIs. */
@@ -994,7 +1019,7 @@ PAGES_T['t-attend']=function(){const classes=attendClasses(),activeClasses=curre
 <div class="attendance-top-grid"><div class="panel attendance-primary"><div class="panel-body"><div class="attendance-primary-copy"><div class="attendance-primary-top"><span class="attendance-primary-kicker">${session?'当前课次 · 自动匹配':'下一课次 · 自动匹配'}</span><span class="tag ${session?'red':'gray'}">${esc(sessionState)}</span></div><h2>${activeClasses.length>1?`${activeClasses.length} 个班级同堂`:esc(info?.name||'暂无正在进行的课程')}</h2><p>${displaySession?`${esc(sessionTime)}–${esc(sessionEnd)} · ${esc(displaySession.location||'地点未设置')}`:'当前时间未匹配到正在上课的课次'}</p>${!session&&nextSession?`<p class="attendance-primary-note">当前时间没有正在进行的课次；以上为下一课次，到点后可核查考勤或发起签到。</p>`:''}${activeClasses.length?`<div class="course-class-statuses attendance-class-statuses">${activeClasses.map(item=>`<span><b>${esc(item.name)}</b><em>正在上课</em></span>`).join('')}</div>`:''}</div><div class="attendance-primary-actions"><button class="btn btn-light" onclick="openAttendanceChooserForCurrent()" ${session?'':'disabled'}>${ico('edit')}核查 / 录入考勤</button><button class="btn btn-quiet-light" onclick="openLearningStatus()">${ico('chart')}课次学情状态</button></div></div></div>
 <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>随机课堂点名</div><button class="btn btn-sm btn-ghost" onclick="startRollCall()" ${info?'':'disabled'}>随机抽取</button></div><div class="panel-body tight" id="rollBox">${picked.length?picked.map(x=>`<div class="list-row"><div class="lr-main"><b>${esc(x.n)}</b><div class="lr-sub">学号 ${esc(x.s)} · ${esc(x.c)}</div></div></div>`).join(''):'<div class="attendance-roll-empty"><span>'+ico('target')+'</span><div><b>还没有抽取学生</b></div></div>'}</div></div></div>
 ${teacherAttendanceCheckinPanel(info,session)}
-<div class="panel attendance-history"><div class="panel-head"><div class="panel-title"><span class="dot"></span>历史汇总</div><button class="btn btn-ghost btn-sm" onclick="remindAbsentees()">查看补学任务</button></div><div class="panel-body tight"><div class="learning-table-wrap"><table><thead><tr><th>日期</th><th>课程</th><th>班级</th><th>应到</th><th>实到</th><th>到课率</th><th>记录缺席</th><th>操作</th></tr></thead><tbody>${history.map(x=>`<tr><td>${esc(x.d)}</td><td>${esc(x.course||'—')}</td><td>${esc(x.c)}</td><td>${esc(x.a)}</td><td>${esc(x.p)}</td><td>${x.a>0?`${(x.p/x.a*100).toFixed(1)}%`:'—'}</td><td>${String(x.abs||'').split('、').filter(Boolean).length} 人</td><td><button class="btn btn-sm btn-ghost" onclick="openAttendanceRemark('${esc(x.id||'')}')" aria-label="查看 ${esc(x.d||'')} ${esc(x.c||'')} 考勤说明">查看</button> <button class="btn btn-sm btn-ghost" onclick="openAttendanceCorrection('${esc(x.id||'')}')" aria-label="更正 ${esc(x.d||'')} ${esc(x.c||'')} 考勤">更正</button></td></tr>`).join('')||'<tr><td colspan="8">暂无历史汇总</td></tr>'}</tbody></table></div></div></div>`;};
+<div class="panel attendance-history"><div class="panel-head"><div class="panel-title"><span class="dot"></span>历史汇总</div><button class="btn btn-ghost btn-sm" onclick="remindAbsentees()">查看补学任务</button></div><div class="panel-body tight"><div class="learning-table-wrap"><table><thead><tr><th>日期</th><th>课程</th><th>班级</th><th>应到</th><th>实到</th><th>到课率</th><th>记录缺席</th><th>操作</th></tr></thead><tbody>${history.map(x=>{const t=x.sessionStartsAt||x.startedAt,tm=t?new Date(t).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false}):'',when=`${x.d}${tm?` ${tm}`:''}`;return `<tr><td>${esc(when)}</td><td>${esc(x.course||'—')}</td><td>${esc(x.c)}</td><td>${esc(x.a)}</td><td>${esc(x.p)}</td><td>${x.a>0?`${(x.p/x.a*100).toFixed(1)}%`:'—'}</td><td>${String(x.abs||'').split('、').filter(Boolean).length} 人</td><td><button class="btn btn-sm btn-ghost" onclick="openAttendanceRemark('${esc(x.id||'')}')" aria-label="查看 ${esc(when)} ${esc(x.c||'')} 考勤说明">查看</button> <button class="btn btn-sm btn-ghost" onclick="openAttendanceCorrection('${esc(x.id||'')}')" aria-label="更正 ${esc(when)} ${esc(x.c||'')} 考勤">更正</button></td></tr>`;}).join('')||'<tr><td colspan="8">暂无历史汇总</td></tr>'}</tbody></table></div></div></div>`;};
 function switchAttendClass(id){state.attendClass=id;state.rollResult=[];render();}
 async function startRollCall(){const info=attendanceClass();if(!info)return toast('未找到可管理班级');if(attendClasses().filter(x=>x.name===info.name).length!==1)return toast('存在同名班级，旧点名接口无法安全区分。');const request={};state.rollRequest=request;try{const d=await api('/api/attendance/roll-call',{method:'POST',body:JSON.stringify({className:info.name})});if(state.rollRequest!==request||attendanceClass()?.id!==info.id||state.page!=='t-attend')return;state.rollResult=d.items||[];render();}catch(e){if(state.rollRequest===request)toast('点名失败：'+(e.message||'请重试'));}}
 PAGES_T['t-analytics']=function(){

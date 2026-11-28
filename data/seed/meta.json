@@ -50,10 +50,10 @@
     "totalWeeks": 16,
     "anchor": { "date": "2026-11-23", "week": 12 },
     "groups": [
-      { "id": "net", "name": "网络2401/2402合班", "classes": ["网络2401", "网络2402"], "sessions": ["周一3-4节", "周四7-8节"], "days": [1, 4] },
-      { "id": "iot", "name": "物联2401/2402合班", "classes": ["物联2401", "物联2402"], "sessions": ["周三1-2节", "周五3-4节"], "days": [3, 5] },
-      { "id": "nc", "name": "数控2671班", "classes": ["数控2671"], "sessions": ["周一7-8节", "周五1-2节"], "days": [1, 5] },
-      { "id": "mold", "name": "模具2632/2633合班", "classes": ["模具2632", "模具2633"], "sessions": ["周一5-6节", "周四3-4节"], "days": [1, 4] }
+      { "id": "net", "name": "网络2401/2402合班", "classes": ["网络2401", "网络2402"], "sessions": ["周一3-4节", "周四7-8节"], "days": [1, 4], "weekStart": 1, "weekEnd": 12, "locations": ["6-402", "5-102(四号厅)"] },
+      { "id": "iot", "name": "物联2401/2402合班", "classes": ["物联2401", "物联2402"], "sessions": ["周三1-2节", "周五3-4节"], "days": [3, 5], "weekStart": 1, "weekEnd": 12, "locations": ["6-402", "6-305"] },
+      { "id": "nc", "name": "数控2671班", "classes": ["数控2671"], "sessions": ["周一7-8节", "周五1-2节"], "days": [1, 5], "weekStart": 5, "weekEnd": 16, "locations": ["4-217", "4-217"] },
+      { "id": "mold", "name": "模具2632/2633合班", "classes": ["模具2632", "模具2633"], "sessions": ["周一5-6节", "周四3-4节"], "days": [1, 4], "weekStart": 5, "weekEnd": 16, "locations": ["6-202", "6-202"] }
     ]
   }
 }

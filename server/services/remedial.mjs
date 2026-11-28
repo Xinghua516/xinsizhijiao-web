@@ -176,7 +176,7 @@ async function validateActivityRefs(user, refs) {
 export async function listRemedialTasks(user, courseSessionId = '') {
   let rows;
   if (user.accountType === 'admin') {
-    rows = await all(`SELECT t.*, u.name AS student_name, cs.starts_at
+    rows = await all(`SELECT t.*, u.name AS student_name, cs.starts_at, cs.ends_at, cs.location
       FROM remedial_tasks t JOIN users u ON u.id = t.student_user_id AND u.tenant_id = t.tenant_id
       JOIN course_sessions cs ON cs.id = t.course_session_id AND cs.tenant_id = t.tenant_id
       WHERE t.tenant_id = ? AND (?::text = '' OR t.course_session_id = ?)
@@ -184,13 +184,13 @@ export async function listRemedialTasks(user, courseSessionId = '') {
   } else if (user.accountType === 'teacher') {
     const courseIds = await teacherCourseIds(user);
     if (!courseIds.length) return { items: [] };
-    rows = await all(`SELECT t.*, u.name AS student_name, cs.starts_at
+    rows = await all(`SELECT t.*, u.name AS student_name, cs.starts_at, cs.ends_at, cs.location
       FROM remedial_tasks t JOIN users u ON u.id = t.student_user_id AND u.tenant_id = t.tenant_id
       JOIN course_sessions cs ON cs.id = t.course_session_id AND cs.tenant_id = t.tenant_id
       WHERE t.tenant_id = ? AND t.course_id = ANY(?::text[]) AND (?::text = '' OR t.course_session_id = ?)
       ORDER BY t.due_at NULLS LAST, t.created_at DESC, t.id LIMIT 500`, user.tenantId, courseIds, courseSessionId, courseSessionId);
   } else {
-    rows = await all(`SELECT t.*, u.name AS student_name, cs.starts_at
+    rows = await all(`SELECT t.*, u.name AS student_name, cs.starts_at, cs.ends_at, cs.location
       FROM remedial_tasks t JOIN users u ON u.id = t.student_user_id AND u.tenant_id = t.tenant_id
       JOIN course_sessions cs ON cs.id = t.course_session_id AND cs.tenant_id = t.tenant_id
       WHERE t.tenant_id = ? AND t.student_user_id = ? AND (?::text = '' OR t.course_session_id = ?)
@@ -198,7 +198,7 @@ export async function listRemedialTasks(user, courseSessionId = '') {
   }
   const ids = rows.map((row) => row.id);
   const resources = ids.length ? await all(`SELECT task_id, resource_kind, resource_id, resource_version, label
-    FROM remedial_task_resources WHERE task_id = ANY(?::text[]) ORDER BY task_id, id`, ids) : [];
+    FROM remedial_task_resources WHERE task_id = ANY(?::text[]) ORDER BY task_id, sort_order, id`, ids) : [];
   const completions = ids.length ? await all(`SELECT DISTINCT ON (task_id) task_id, id, status, submitted_at, feedback
     FROM remedial_completions WHERE task_id = ANY(?::text[]) ORDER BY task_id, attempt_no DESC`, ids) : [];
   const completionIds = completions.map((item) => item.id);
@@ -219,6 +219,9 @@ export async function listRemedialTasks(user, courseSessionId = '') {
     id: row.id,
     courseId: row.course_id,
     courseSessionId: row.course_session_id,
+    courseSessionStartsAt: isoTime(row.starts_at),
+    courseSessionEndsAt: isoTime(row.ends_at),
+    courseSessionLocation: row.location || '',
     studentId: row.student_user_id,
     studentName: row.student_name,
     dueAt: isoTime(row.due_at),
@@ -414,8 +417,8 @@ export async function bindRemedialResources(user, taskId, payload = {}) {
     }
     await run('DELETE FROM remedial_task_resources WHERE tenant_id = ? AND task_id = ?', user.tenantId, taskId);
     for (const resource of resolved) {
-      await run(`INSERT INTO remedial_task_resources(id, tenant_id, task_id, resource_kind, resource_id, resource_version, label)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`, newId(), user.tenantId, taskId, resource.kind, resource.id, resource.version, resource.label);
+      await run(`INSERT INTO remedial_task_resources(id, tenant_id, task_id, resource_kind, resource_id, resource_version, label, sort_order)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, newId(), user.tenantId, taskId, resource.kind, resource.id, resource.version, resource.label, resolved.indexOf(resource));
     }
     await auditBusiness(user, 'bind_resources', 'remedial_tasks', taskId, { count: resolved.length });
     resources = resolved;

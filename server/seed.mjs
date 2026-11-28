@@ -109,7 +109,9 @@ export async function seedDatabase({ force = false } = {}) {
       for (const code of group.classes) {
         await run('INSERT INTO teaching_group_classes(tenant_id, group_id, class_id, course_id) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', demo.tenant.id, groupId, classIds.get(code), 'course-101');
       }
-      for (let week = 1; week <= 16; week += 1) {
+      const weekStart = Math.max(1, Number(group.weekStart) || 1);
+      const weekEnd = Math.min(16, Number(group.weekEnd) || 16);
+      for (let week = weekStart; week <= weekEnd; week += 1) {
         for (const [slot, label] of group.sessions.entries()) {
           const match = /周([一二三四五六日])(\d+)(?:-(\d+))?节/.exec(label);
           if (!match) continue;
@@ -117,10 +119,11 @@ export async function seedDatabase({ force = false } = {}) {
           const period = Number(match[2]);
           const [startTime, endTime] = sessionTimes(period);
           const date = sessionDate(week, day);
+          const location = String(group.locations?.[slot] || '').trim();
           await run(`INSERT INTO course_sessions(id, tenant_id, course_id, group_id, starts_at, ends_at, location, type)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
           `session-${group.id}-${week}-${slot}`, demo.tenant.id, 'course-101', groupId,
-          `${date}T${startTime}:00.000+08:00`, `${date}T${endTime}:00.000+08:00`, '多媒体教室', 'lesson');
+          `${date}T${startTime}:00.000+08:00`, `${date}T${endTime}:00.000+08:00`, location, 'lesson');
         }
       }
     }

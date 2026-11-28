@@ -888,6 +888,17 @@ button:disabled{cursor:not-allowed;opacity:.56}
 .chat-model-picker .ts-control{display:flex;align-items:center;min-block-size:36px;block-size:36px;padding:4px 32px 4px 10px;border-radius:var(--radius-sm);font-size:13px;line-height:1.2}
 .chat-model-picker .ts-control .item{flex:1 1 auto;min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
 .chat-model-picker .ts-wrapper.single .ts-control::after{inset-inline-end:10px}
+.review-plan-card{padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+.review-plan-card+.review-plan-card{margin-block-start:12px}
+.review-plan-card>summary{list-style:none;cursor:pointer}
+.review-plan-card>summary::-webkit-details-marker{display:none}
+.review-plan-card>summary::after{content:'';inline-size:7px;block-size:7px;flex:0 0 auto;margin-inline-start:8px;border-inline-end:1.5px solid var(--ink-3);border-block-end:1.5px solid var(--ink-3);transform:rotate(45deg);transition:transform .16s var(--ease)}
+.review-plan-card[open]>summary::after{transform:rotate(-135deg)}
+.review-plan-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.review-plan-card-head b{font-size:14px;color:var(--ink)}
+.review-plan-card-head .sub{margin-inline-start:8px;color:var(--ink-3);font-size:12px;font-weight:400}
+.review-plan-card-head .tag{margin-inline-start:8px}
+.review-plan-card .review-plan{margin-block-start:10px}
 .chat-thinking{margin:0 0 10px;border:1px solid var(--line);border-radius:8px;background:var(--well);overflow:hidden}
 .chat-thinking summary{display:flex;align-items:center;gap:7px;min-block-size:36px;padding:8px 11px;color:var(--ink-2);font-size:12.5px;font-weight:600;line-height:1.4;cursor:pointer;list-style:none}
 .chat-thinking summary::-webkit-details-marker{display:none}

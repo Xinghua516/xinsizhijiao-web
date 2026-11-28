@@ -1,0 +1,1 @@
+ALTER TABLE remedial_task_resources ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
