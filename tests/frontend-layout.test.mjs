@@ -129,7 +129,10 @@ test('学情分析使用真实出勤率并展示学生报告分析', () => {
   assert.ok(teacher.includes('analysis-student-option'));
   assert.ok(teacher.includes('function learningAnalysisGenerate()'));
   assert.ok(teacher.includes('/learning-analysis`'));
-  assert.ok(teacher.includes('analysis-metric-grid'));
+  assert.ok(teacher.includes('analysis-stage-grid'));
+  assert.ok(teacher.includes("stageLabels={pre:'课前',in:'课中',post:'课后'}"));
+  assert.ok(workspace.includes('.analysis-stage-card'));
+  assert.doesNotMatch(teacher, /份本地报告|指标来自考勤、课前任务、作业、补学与提问数据/);
   assert.ok(teacher.includes("learningAnalysisSelect('${esc(report.studentId)}',true)"));
 });
 
@@ -734,6 +737,14 @@ test('素材 ID 通过数据属性传递，答复保存更新 bootstrap 展示�
   assert.ok(data.includes("async function saveQuestionAnswer(id,answerId)"));
   assert.ok(data.includes("encodeURIComponent(answerId)"));
   assert.doesNotMatch(data, /data\.items\[0\]\.id/);
+});
+
+test('学生报告提交状态使用可复用状态组件', () => {
+  assert.ok(teacher.includes('function submissionStatusBadge(status)'));
+  assert.ok(teacher.includes('${submissionStatusBadge(item.submission_status||item.status)}'));
+  assert.ok(teacher.includes("submitted:'gold'"));
+  assert.ok(teacher.includes("needs_revision:'red'"));
+  assert.doesNotMatch(teacher, /esc\(item\.submission_status\|\|item\.status\|\|'待提交'\)/);
 });
 
 test('教师终审提示与是否发布成绩一致', () => {

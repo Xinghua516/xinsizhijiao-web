@@ -210,8 +210,9 @@ test('学生学情分析按账号返回真实考核指标并关联报告', async
   const data = await studentLearningAnalysis(teacher, 'course-101', student.id);
   assert.equal(data.student.id, student.id);
   assert.equal(data.student.studentNo, student.student_no || '');
-  assert.equal(data.metrics.length, 5);
-  assert.deepEqual(data.metrics.map((metric) => metric.key), ['attendance', 'preclass', 'assignments', 'remedial', 'questions']);
+  assert.equal(data.metrics.length, 6);
+  assert.deepEqual(data.metrics.map((metric) => metric.key), ['preclass', 'preclassQuestions', 'attendance', 'questions', 'assignments', 'remedial']);
+  assert.deepEqual([...new Set(data.metrics.map((metric) => metric.stage))], ['pre', 'in', 'post']);
   for (const metric of data.metrics) {
     if (metric.value != null) assert.ok(Number.isFinite(metric.value));
     if (metric.denominator != null) assert.ok(Number(metric.denominator) >= Number(metric.numerator));

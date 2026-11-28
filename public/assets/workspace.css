@@ -786,6 +786,16 @@ body.auth-mode #authRoot{display:block;padding:0}
 .analysis-student-option .avatar{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--red-soft);color:var(--red-deep);font-size:12px;font-weight:600}
 .analysis-student-option .lr-main{display:grid;gap:2px;min-inline-size:0}
 .analysis-metric-grid>div{min-inline-size:0}
+.analysis-stage-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:12px;margin-block-end:12px}
+.analysis-stage-card{min-inline-size:0;padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+.analysis-stage-card h3{font-size:15px;font-weight:650;color:var(--ink);margin:0 0 10px}
+.analysis-stage-metrics{display:grid;gap:8px}
+.analysis-stage-metric{display:grid;gap:2px;padding:10px;border-radius:var(--radius-sm);background:var(--paper)}
+.analysis-stage-metric b{font-size:20px;font-weight:650;color:var(--ink);line-height:1.2}
+.analysis-stage-metric span{font-size:12px;color:var(--ink-2)}
+.analysis-stage-metric small{font-size:11px;color:var(--ink-3);line-height:1.5}
+.analysis-stage-metric.is-empty b{color:var(--ink-3)}
+.analysis-stage-result{margin-block-start:10px;padding-block-start:10px;border-block-start:1px solid var(--line)}
 .analysis-metric-grid small{display:block;margin-block-start:4px;font-size:11px;line-height:1.5;color:var(--ink-3)}
 .analysis-metric-grid>div.is-empty b{color:var(--ink-3)}
 .student-analysis-result{margin-block-start:16px;padding-block-start:14px;border-block-start:1px solid var(--line)}

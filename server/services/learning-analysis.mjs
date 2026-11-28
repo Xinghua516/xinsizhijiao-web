@@ -74,6 +74,13 @@ export async function studentLearningAnalysis(user, courseId, studentId) {
     WHERE pr.tenant_id = ? AND pr.student_user_id = ? AND pt.course_id = ? AND pt.is_current = true
       AND (s.class_id = ANY(?::text[]) OR (s.class_id IS NULL AND (s.group_id IS NULL OR s.group_id = ANY(?::text[]))))`,
   user.tenantId, studentId, courseId, classIds, groups);
+  const preclassQuestions = await get(`SELECT COUNT(*)::int AS count
+    FROM preclass_questions pq JOIN preclass_responses pr ON pr.id = pq.response_id AND pr.tenant_id = pq.tenant_id
+      JOIN preclass_tasks pt ON pt.id = pq.task_id AND pt.tenant_id = pq.tenant_id
+      JOIN course_sessions s ON s.id = pt.course_session_id AND s.tenant_id = pt.tenant_id
+    WHERE pr.tenant_id = ? AND pr.student_user_id = ? AND pt.course_id = ? AND pt.is_current = true
+      AND (s.class_id = ANY(?::text[]) OR (s.class_id IS NULL AND (s.group_id IS NULL OR s.group_id = ANY(?::text[]))))`,
+  user.tenantId, studentId, courseId, classIds, groups);
   const assignments = await all(`SELECT a.id, a.title, a.due_at, sub.status
     FROM assignments a LEFT JOIN submissions sub ON sub.assignment_id = a.id
       AND sub.tenant_id = a.tenant_id AND sub.user_id = ?
@@ -91,20 +98,22 @@ export async function studentLearningAnalysis(user, courseId, studentId) {
   const analysis = await latestGeneratedAnalysis(user, courseId, studentId);
   const attendancePresent = attendance.present;
   const metrics = [
-    { key: 'attendance', label: '课堂出勤率', value: percent(attendancePresent, attendance.total), unit: '%',
-      numerator: attendancePresent, denominator: attendance.total,
-      detail: attendance.total ? `${attendancePresent}/${attendance.total} 条已导入考勤` : '暂无已导入考勤' },
-    { key: 'preclass', label: '课前任务完成率', value: percent(preclassResponses.count, preclassAssigned.count), unit: '%',
+    { key: 'preclass', stage: 'pre', label: '课前任务完成率', value: percent(preclassResponses.count, preclassAssigned.count), unit: '%',
       numerator: preclassResponses.count, denominator: preclassAssigned.count,
       detail: preclassAssigned.count ? `${preclassResponses.count}/${preclassAssigned.count} 次` : '本课程尚未向该班布置课前任务' },
-    { key: 'assignments', label: '作业提交率', value: percent(submitted, assignments.length), unit: '%',
+    { key: 'preclassQuestions', stage: 'pre', label: '课前问题', value: preclassQuestions.count, unit: '条',
+      numerator: preclassQuestions.count, denominator: null, detail: '本人提交的课前问题' },
+    { key: 'attendance', stage: 'in', label: '课堂出勤率', value: percent(attendancePresent, attendance.total), unit: '%',
+      numerator: attendancePresent, denominator: attendance.total,
+      detail: attendance.total ? `${attendancePresent}/${attendance.total} 条已导入考勤` : '暂无已导入考勤' },
+    { key: 'questions', stage: 'in', label: '课堂提问', value: questions.count, unit: '次',
+      numerator: questions.count, denominator: null, detail: '本人主动提交的课程问题' },
+    { key: 'assignments', stage: 'post', label: '作业提交率', value: percent(submitted, assignments.length), unit: '%',
       numerator: submitted, denominator: assignments.length,
       detail: assignments.length ? `${submitted}/${assignments.length} 项 · 已复核 ${reviewed} 项` : '本课程尚未向该班发布作业' },
-    { key: 'remedial', label: '补学任务完成率', value: percent(remedial.completed, remedial.total), unit: '%',
+    { key: 'remedial', stage: 'post', label: '补学任务完成率', value: percent(remedial.completed, remedial.total), unit: '%',
       numerator: remedial.completed, denominator: remedial.total,
       detail: remedial.total ? `${remedial.completed}/${remedial.total} 项` : '暂无补学任务' },
-    { key: 'questions', label: '课程提问', value: questions.count, unit: '次',
-      numerator: questions.count, denominator: null, detail: '本人主动提交的课程问题' },
   ];
   return {
     student: {
@@ -126,16 +135,20 @@ function parseAiJson(content) {
 
 export async function generateStudentLearningAnalysis(user, courseId, studentId) {
   const context = await studentLearningAnalysis(user, courseId, studentId);
-  const metricText = context.metrics.map((metric) => {
-    const value = metric.value == null ? '无数据' : `${metric.value}${metric.unit}`;
-    return `${metric.label}：${value}（${metric.detail}）`;
-  }).join('\n');
+  const stageLabels = { pre: '课前', in: '课中', post: '课后' };
+  const metricText = ['pre', 'in', 'post'].map((stage) => {
+    const rows = context.metrics.filter((metric) => metric.stage === stage).map((metric) => {
+      const value = metric.value == null ? '无数据' : `${metric.value}${metric.unit}`;
+      return `${metric.label}：${value}（${metric.detail}）`;
+    });
+    return `【${stageLabels[stage]}】\n${rows.join('\n')}`;
+  }).join('\n\n');
   const reportText = context.report
     ? `已有关联调研报告：${context.report.reportTitle}；报告分析摘要：${context.report.summary}`
     : '该学生暂无本地调研报告分析，只能依据上述平台学习指标生成分析。';
   const result = await aiComplete({
     user, purpose: 'student-learning-analysis',
-    systemPrompt: '你是高校思政课教师。请根据给出的真实学习指标和报告摘要生成学生学情分析。只能使用已给出的事实，不得编造分数、行为或报告内容；数据不足时必须明确说明。输出严格 JSON，不要 Markdown。',
+    systemPrompt: '你是高校思政课教师。请根据给出的真实学习指标和报告摘要，分别生成课前、课中、课后三段式学情分析。只能使用已给出的事实，不得编造分数、行为或报告内容；某阶段没有数据时必须明确说明。输出严格 JSON，不要 Markdown。',
     messages: [{ role: 'user', content: `学生：${context.student.name}（${context.student.studentNo}）
 班级：${context.student.className}
 
@@ -145,18 +158,25 @@ ${metricText}
 ${reportText}
 
 请输出 JSON：
-{"tag":"不超过10个汉字的总体标签","summary":"120-180字，说明指标表现、优势与不足；不得虚构","strengths":["2-3条具体优势，每条不超过40字"],"suggestions":["2条具体建议，每条不超过40字"]}` }],
-    maxTokens: 1800, timeoutMs: 90000, effort: 'low',
+{"tag":"不超过10个汉字的总体标签","summary":"120-180字，概括三段整体表现；不得虚构","stages":{"pre":{"summary":"60-100字，评价课前任务、课前问题与预习表现","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]},"in":{"summary":"60-100字，评价课堂出勤、课堂提问与参与情况","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]},"post":{"summary":"60-100字，评价作业提交、复核、补学与报告情况","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]}}}` }],
+    maxTokens: 2400, timeoutMs: 90000, effort: 'low',
   });
   const parsed = parseAiJson(result.content);
-  if (!parsed.summary || !Array.isArray(parsed.strengths) || !Array.isArray(parsed.suggestions)) {
-    throw new HttpError(502, 'AI 学情分析缺少必要字段', 'INVALID_ANALYSIS_RESPONSE');
+  const stageKeys = ['pre', 'in', 'post'];
+  const validStage = (stage) => stage && typeof stage.summary === 'string'
+    && Array.isArray(stage.strengths) && Array.isArray(stage.suggestions);
+  if (!parsed.summary || !parsed.stages || !stageKeys.every((stage) => validStage(parsed.stages[stage]))) {
+    throw new HttpError(502, 'AI 学情分析缺少三段式字段', 'INVALID_ANALYSIS_RESPONSE');
   }
+  const stages = Object.fromEntries(stageKeys.map((stage) => [stage, {
+    summary: String(parsed.stages[stage].summary).trim(),
+    strengths: parsed.stages[stage].strengths.map((item) => String(item).trim()).filter(Boolean).slice(0, 3),
+    suggestions: parsed.stages[stage].suggestions.map((item) => String(item).trim()).filter(Boolean).slice(0, 3),
+  }]));
   const analysis = {
     tag: String(parsed.tag || '综合学情分析').trim().slice(0, 12),
     summary: String(parsed.summary).trim(),
-    strengths: parsed.strengths.map((item) => String(item).trim()).filter(Boolean).slice(0, 3),
-    suggestions: parsed.suggestions.map((item) => String(item).trim()).filter(Boolean).slice(0, 3),
+    stages,
     generatedAt: now(), provider: result.provider, model: result.model,
   };
   const payload = {
