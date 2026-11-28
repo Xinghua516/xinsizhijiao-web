@@ -6,7 +6,10 @@
 
 https://{$APP_HOST}:9443 {
 	tls {
-		dns dnspod {$DNSPOD_TOKEN}
+		dns tencentcloud {
+			secret_id {env.TENCENTCLOUD_SECRET_ID}
+			secret_key {env.TENCENTCLOUD_SECRET_KEY}
+		}
 	}
 	reverse_proxy app:4173 {
 		flush_interval -1
@@ -15,7 +18,10 @@ https://{$APP_HOST}:9443 {
 
 https://{$APP_HOST}:10443 {
 	tls {
-		dns dnspod {$DNSPOD_TOKEN}
+		dns tencentcloud {
+			secret_id {env.TENCENTCLOUD_SECRET_ID}
+			secret_key {env.TENCENTCLOUD_SECRET_KEY}
+		}
 	}
 	reverse_proxy minio:9000
 }
