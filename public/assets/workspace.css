@@ -353,6 +353,8 @@ tbody tr:hover td{background:var(--paper)}
 .learning-digital-map-tools .ts-wrapper{inline-size:clamp(14rem,28vw,26rem)}
 .learning-digital-map-body{padding:0 16px 16px}
 .learning-digital-map-frame{display:block;inline-size:100%;block-size:clamp(26rem,68dvh,46rem);border:1px solid var(--line);border-radius:var(--radius);background:var(--well)}
+.learning-drama-card{padding:0;overflow:hidden}
+.learning-drama-frame{display:block;inline-size:100%;block-size:clamp(38rem,74dvh,56rem);border:0;background:#fff}
 .learning-select-label .ts-control,.learning-session-bar .ts-control{display:flex;align-items:center;flex-wrap:nowrap}
 .learning-select-label .ts-control .item,.learning-session-bar .ts-control .item{line-height:1.25}
 

@@ -15,7 +15,7 @@ test('CSP 将对象存储精确 origin 加入连接、图片和媒体来源', ()
   assert.deepEqual(parsed['connect-src'], ["'self'", 'https://*.workbuddy.cn', 'https://*.workbuddy.host', origin]);
   assert.deepEqual(parsed['img-src'], ["'self'", 'data:', 'blob:', origin]);
   assert.deepEqual(parsed['media-src'], ["'self'", origin]);
-  assert.deepEqual(parsed['frame-src'], ["'self'", 'https://sjjx.moocpeople.cn']);
+  assert.deepEqual(parsed['frame-src'], ["'self'", 'https://sjjx.moocpeople.cn', 'https://app-m8as8gqitm9i.cxiagents.com']);
   assert.ok(!contentSecurityPolicy(origin).includes(`${origin}/`));
   assert.ok(!contentSecurityPolicy(origin).includes('storage.example.edu.cn*'));
 });

@@ -545,6 +545,15 @@ test('补学任务展示真实课次并以可用路由打开通知目标', () =>
   assert.ok(teacher.includes('x.sessionStartsAt||x.startedAt'));
 });
 
+test('课程学习内嵌思政智辩情景剧', () => {
+  assert.ok(learning.includes("const SCENARIO_DRAMA_URL='https://app-m8as8gqitm9i.cxiagents.com/'"));
+  assert.ok(learning.includes("['drama','情景剧']"));
+  assert.ok(learning.includes('function learningRenderDrama(role)'));
+  assert.ok(learning.includes('class="learning-drama-frame"'));
+  assert.ok(learning.includes('title="思政智辩情景剧"'));
+  assert.ok(workspace.includes('.learning-drama-frame'));
+});
+
 test('章节研学内嵌数字马院官方地图', () => {
   assert.ok(fieldwork.includes("const DIGITAL_MARXISM_MAP_URL='https://sjjx.moocpeople.cn/#/map/footprint'"));
   assert.ok(fieldwork.includes('function learningDigitalMapHtml'));
