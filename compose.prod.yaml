@@ -63,7 +63,7 @@ services:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:?请在 .env.production 设置 MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?请在 .env.production 设置 MINIO_ROOT_PASSWORD}
       MINIO_BROWSER: "off"
-      MINIO_API_CORS_ALLOW_ORIGIN: https://${APP_HOST}:9443
+      MINIO_API_CORS_ALLOW_ORIGIN: https://${APP_HOST},https://${APP_HOST}:9443
       TZ: Asia/Shanghai
     volumes:
       - miniodata:/data
