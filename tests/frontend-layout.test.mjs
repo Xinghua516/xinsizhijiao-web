@@ -531,7 +531,20 @@ test('管理员治理概览展示存储、通知与成绩导出入口', () => {
   assert.ok(admin.includes('storageQuotaBytes'));
   assert.ok(admin.includes('notifications.jobsByStatus'));
   assert.ok(admin.includes('grades.corrections'));
-  assert.ok(admin.includes("link.href='/api/admin/exams/'+encodeURIComponent(id)+'/export.csv'"));
+  assert.ok(admin.includes("link.href=withTabSession('/api/admin/exams/'+encodeURIComponent(id)+'/export.csv')"));
+});
+
+test('账号会话按标签页隔离，API、通知和下载携带标签页令牌', () => {
+  const serverIndex = readFileSync(new URL('../server/index.mjs', import.meta.url), 'utf8');
+  assert.ok(cloud.includes("sessionStorage.getItem('xszj_tab_session')"));
+  assert.ok(cloud.includes("headers['X-Session-Token'] = tabSessionToken"));
+  assert.ok(cloud.includes("'/api/auth/tab-session'"));
+  assert.ok(cloud.includes('function withTabSession(url)'));
+  assert.ok(notifications.includes("params.set('sessionToken',tabToken)"));
+  assert.ok(app.includes('document.addEventListener(\'click\',appendTabSession,true)'));
+  assert.ok(serverIndex.includes("pathname === '/api/auth/tab-session'"));
+  assert.ok(serverIndex.includes("request.headers['x-session-token']"));
+  assert.ok(serverIndex.includes("return sendJson(response, 200, { user, expiresAt: session.expiresAt, sessionToken: session.token });"));
 });
 
 test('补学任务允许教师关联课程知识点/视频，学生可从任务打开资源', () => {

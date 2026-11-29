@@ -1179,6 +1179,16 @@ window.addEventListener('hashchange',()=>{
   const page=pageFromLocation();setPageLocation(page,true);navigateTo(page,{fromHistory:true});
 });
 window.addEventListener('DOMContentLoaded',()=>{
+  const appendTabSession=event=>{
+    const link=event.target?.closest?.('a[href]');
+    if(!link)return;
+    const href=link.getAttribute('href');
+    if(!href)return;
+    const next=typeof withTabSession==='function'?withTabSession(href):href;
+    if(next!==href)link.setAttribute('href',next);
+  };
+  document.addEventListener('click',appendTabSession,true);
+  document.addEventListener('auxclick',appendTabSession,true);
   boot();
   initKnowledgeSourceDownloadLinks();
   initSelectEnhancement();

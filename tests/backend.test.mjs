@@ -27,7 +27,7 @@ process.env.NODE_ENV = 'test';
 const { closeDb, all, get, run, transaction, migrate } = await import('../server/db.mjs');
 await migrate();
 const { seedDatabase, databaseSummary, ensureDatabase, bootstrapProductionAdmin } = await import('../server/seed.mjs');
-const { demoUser, hashPassword, verifyPassword, loginUser, createSession, sessionUser, publicUser, requestTeacherRole, activateStudentAccount, requestPasswordReset, resetPassword } = await import('../server/auth.mjs');
+const { demoUser, hashPassword, verifyPassword, loginUser, createSession, sessionUser, destroySession, publicUser, requestTeacherRole, activateStudentAccount, requestPasswordReset, resetPassword } = await import('../server/auth.mjs');
 const { adminCreateRow, adminCreateUser, adminDeleteRow, adminExecuteSql, adminTableRows, adminTables, adminUpdateRow, adminUpdateUser, adminUsers, adminResetPassword, createStudentActivation, adminOverview, adminPlatformSettings, adminUpdatePlatformSettings, adminColleges, adminCreateCollege, adminUpdateCollege, adminDeleteCollege, adminOnlineUsers, adminDeleteUser } = await import('../server/services/admin.mjs');
 const { bootstrap, knowledgeSearch, metaForTenant, news } = await import('../server/services/platform.mjs');
 const { storeNews } = await import('../scripts/news/fetch.mjs');
@@ -155,6 +155,19 @@ test('密码哈希、登录与会话校验，禁用账号不能登录或新建�
   await assert.rejects(() => loginUser('teacher@xszj.edu.cn', '123456', 'demo'), (error) => error.status === 401);
   await assert.rejects(() => createSession(user.id), (error) => error.status === 401);
   await run("UPDATE users SET status = 'active' WHERE id = ? AND tenant_id = ?", user.id, user.tenantId);
+});
+
+test('不同标签页会话令牌互相独立，退出一个不影响另一个', async () => {
+  const teacher = await loginUser('teacher@xszj.edu.cn', '123456', 'demo');
+  const student = await loginUser('student@xszj.edu.cn', '123456', 'demo');
+  const teacherTab = await createSession(teacher.id);
+  const studentTab = await createSession(student.id);
+  assert.equal((await sessionUser(teacherTab.token)).id, teacher.id);
+  assert.equal((await sessionUser(studentTab.token)).id, student.id);
+  await destroySession(teacherTab.token);
+  assert.equal(await sessionUser(teacherTab.token), null);
+  assert.equal((await sessionUser(studentTab.token)).id, student.id);
+  await destroySession(studentTab.token);
 });
 
 test('bootstrap 返回动态业务数据与知识库', async () => {

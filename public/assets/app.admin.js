@@ -118,7 +118,7 @@ function renderAdminOverview(){
     </div>`;
 }
 function adminExportExam(id){
-  const link=document.createElement('a');link.href='/api/admin/exams/'+encodeURIComponent(id)+'/export.csv';link.download='';
+  const link=document.createElement('a');link.href=withTabSession('/api/admin/exams/'+encodeURIComponent(id)+'/export.csv');link.download='';
   document.body.appendChild(link);link.click();link.remove();
 }
 function adminOpenTable(table){

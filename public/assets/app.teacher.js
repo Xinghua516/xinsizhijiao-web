@@ -1095,7 +1095,7 @@ function teacherAttendanceCheckinPanel(info,session){
         </div>
         ${active?`<div class="checkin-active-card">
           <div class="checkin-qr">
-            <a href="/api/attendance/checkins/${encodeURIComponent(active.id)}/qr.svg" target="_blank" rel="noopener" title="打开签到二维码"><img src="/api/attendance/checkins/${encodeURIComponent(active.id)}/qr.svg" alt="课堂签到二维码"></a>
+            <a href="${esc(withTabSession(`/api/attendance/checkins/${encodeURIComponent(active.id)}/qr.svg`))}" target="_blank" rel="noopener" title="打开签到二维码"><img src="${esc(withTabSession(`/api/attendance/checkins/${encodeURIComponent(active.id)}/qr.svg`))}" alt="课堂签到二维码"></a>
             <small>学生用手机扫码签到</small>
           </div>
           <div class="checkin-active-info">

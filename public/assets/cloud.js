@@ -3,9 +3,34 @@
 
 
 let TENANT_ID = 'default';
+let tabSessionToken = (() => { try { return sessionStorage.getItem('xszj_tab_session') || ''; } catch { return ''; } })();
+function getTabSessionToken() { return tabSessionToken; }
+function setTabSessionToken(token) {
+  tabSessionToken = String(token || '');
+  try {
+    if (tabSessionToken) sessionStorage.setItem('xszj_tab_session', tabSessionToken);
+    else sessionStorage.removeItem('xszj_tab_session');
+  } catch {}
+}
+function tabSessionSignedOut() { try { return sessionStorage.getItem('xszj_tab_signed_out') === '1'; } catch { return false; } }
+function setTabSessionSignedOut(value) { try { value ? sessionStorage.setItem('xszj_tab_signed_out', '1') : sessionStorage.removeItem('xszj_tab_signed_out'); } catch {} }
+function persistTabSession(data) {
+  if (data?.sessionToken) setTabSessionToken(data.sessionToken);
+  setTabSessionSignedOut(false);
+}
+function withTabSession(url) {
+  if (!tabSessionToken) return url;
+  try {
+    const target = new URL(url, location.href);
+    if (target.origin !== location.origin || !target.pathname.startsWith('/api/')) return url;
+    target.searchParams.set('sessionToken', tabSessionToken);
+    return target.pathname + target.search + target.hash;
+  } catch { return url; }
+}
 
 async function api(path, { timeoutMs = 15000, ...options } = {}) {
   const headers = { ...(options.headers || {}) };
+  if (tabSessionToken) headers['X-Session-Token'] = tabSessionToken;
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   const deadline = AbortSignal.timeout(timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
@@ -40,21 +65,49 @@ const Auth = {
     return data;
   },
   async session() {
-    const data = await api('/api/auth/session');
-    return data.user ? { user: data.user } : null;
+    if (!tabSessionToken) {
+      if (tabSessionSignedOut()) return null;
+      try {
+        const data = await api('/api/auth/tab-session', { method: 'POST', body: '{}' });
+        persistTabSession(data);
+        return data.user ? { user: data.user } : null;
+      } catch (error) {
+        if (error.status === 401) return null;
+        throw error;
+      }
+    }
+    try {
+      const data = await api('/api/auth/session');
+      return data.user ? { user: data.user } : null;
+    } catch (error) {
+      if (error.status === 401) {
+        setTabSessionToken('');
+        setTabSessionSignedOut(true);
+        return null;
+      }
+      throw error;
+    }
   },
   async signIn(email, password, tenantId = TENANT_ID) {
     const data = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password, tenantId }) });
+    persistTabSession(data);
     return { user: data.user };
   },
   async activate({ tenantId = TENANT_ID, studentNo, activationCode, password }) {
-    return api('/api/auth/activate', {
+    const data = await api('/api/auth/activate', {
       method: 'POST',
       body: JSON.stringify({ tenantId, studentNo, activationCode, password }),
     });
+    persistTabSession(data);
+    return data;
   },
   async signOut() {
-    return api('/api/auth/logout', { method: 'POST', body: '{}' });
+    try {
+      return await api('/api/auth/logout', { method: 'POST', body: '{}' });
+    } finally {
+      setTabSessionToken('');
+      setTabSessionSignedOut(true);
+    }
   },
   async requestPasswordReset(email, tenantId = TENANT_ID) {
     return api('/api/auth/password-reset/request', {

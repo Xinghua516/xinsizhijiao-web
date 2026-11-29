@@ -90,7 +90,11 @@ const NotificationStream=(()=>{
     for(const item of initial){seen.add(Number(item.seq));seen.add(String(item.id));}
     lastSeq=maxSeq(initial);
     if(typeof EventSource==='undefined')return;
-    source=new EventSource('/api/notifications/stream'+(lastSeq?`?lastEventId=${lastSeq}`:''));
+    const params=new URLSearchParams();
+    if(lastSeq)params.set('lastEventId',lastSeq);
+    const tabToken=typeof getTabSessionToken==='function'?getTabSessionToken():'';
+    if(tabToken)params.set('sessionToken',tabToken);
+    source=new EventSource('/api/notifications/stream'+(params.toString()?`?${params.toString()}`:''));
     source.addEventListener('notification',event=>accept(event.data));
     source.addEventListener('session-expired',()=>{stop();startFreshSession('登录已失效，请重新登录。');});
     source.addEventListener('open',()=>{void syncCount();});

@@ -182,11 +182,24 @@ async function readBody(request) {
   return body;
 }
 
-async function requireUser(request) {
+function requestSessionToken(request, url) {
+  const header = request.headers['x-session-token'];
+  if (typeof header === 'string' && header.trim()) return header.trim();
+  let target = url;
+  if (!target) {
+    try { target = new URL(request.url, 'http://localhost'); } catch { target = null; }
+  }
+  const queryToken = target?.searchParams?.get('sessionToken');
+  if (queryToken) return queryToken;
   const cookies = parseCookies(request.headers.cookie || '');
-  const user = await sessionUser(cookies.xszj_session);
+  return cookies.xszj_session;
+}
+
+async function requireUser(request, url) {
+  const token = requestSessionToken(request, url);
+  const user = await sessionUser(token);
   if (!user) throw new HttpError(401, '请先登录', 'UNAUTHORIZED');
-  return { user, token: cookies.xszj_session };
+  return { user, token };
 }
 
 async function issueSession(response, user, request) {
@@ -194,7 +207,7 @@ async function issueSession(response, user, request) {
     clientIp: request?.socket?.remoteAddress || '',
     userAgent: String(request?.headers?.['user-agent'] || ''),
   });
-  sendJson(response, 200, { user, expiresAt: session.expiresAt }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt) });
+  sendJson(response, 200, { user, expiresAt: session.expiresAt, sessionToken: session.token }, { 'Set-Cookie': sessionCookie(session.token, session.expiresAt) });
 }
 
 function checkOrigin(request) {
@@ -252,7 +265,7 @@ async function handleNotificationStream(request, response, url) {
   let cleanup = () => {};
   try {
     checkNotificationStreamOrigin(request);
-    const { user, token } = await requireUser(request);
+    const { user, token } = await requireUser(request, url);
     const queryLastEventId = url.searchParams.get('lastEventId');
     const rawLastEventId = request.headers['last-event-id'] ?? queryLastEventId ?? undefined;
     if (rawLastEventId !== undefined && (!/^\d+$/.test(String(rawLastEventId)) || !Number.isSafeInteger(Number(rawLastEventId)))) {
@@ -604,11 +617,24 @@ async function handleApi(request, response, url) {
     return sendJson(response, 200, { user });
   }
 
-  if (pathname === '/api/auth/logout' && method === 'POST') {
+  if (pathname === '/api/auth/tab-session' && method === 'POST') {
     checkOrigin(request);
     const cookies = parseCookies(request.headers.cookie || '');
-    await destroySession(cookies.xszj_session);
-    return sendJson(response, 200, { ok: true }, { 'Set-Cookie': clearCookie() });
+    const user = await sessionUser(cookies.xszj_session);
+    if (!user) throw new HttpError(401, '请先登录', 'UNAUTHORIZED');
+    const session = await createSession(user.id, {
+      clientIp: request.socket.remoteAddress || '',
+      userAgent: String(request.headers['user-agent'] || ''),
+    });
+    return sendJson(response, 200, { user, expiresAt: session.expiresAt, sessionToken: session.token });
+  }
+
+  if (pathname === '/api/auth/logout' && method === 'POST') {
+    checkOrigin(request);
+    const headerToken = String(request.headers['x-session-token'] || '').trim();
+    const cookies = parseCookies(request.headers.cookie || '');
+    await destroySession(headerToken || cookies.xszj_session);
+    return sendJson(response, 200, { ok: true }, headerToken ? {} : { 'Set-Cookie': clearCookie() });
   }
 
   if (pathname === '/api/profile' && method === 'GET') {
@@ -1623,7 +1649,7 @@ const server = createServer(async (request, response) => {
       if (isPublicApiPath(url.pathname)) {
         await handleApi(request, response, url);
       } else {
-        const token = parseCookies(request.headers.cookie || '').xszj_session;
+        const token = requestSessionToken(request, url);
         const user = await sessionUser(token);
         if (user) {
           await withDatabaseContext({ tenantId: user.tenantId, userId: user.id, accountType: user.accountType },
