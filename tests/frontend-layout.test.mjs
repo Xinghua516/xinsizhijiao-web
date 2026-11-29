@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs, { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 const workspace = readFileSync(new URL('../public/assets/workspace.css', import.meta.url), 'utf8');
 const base = readFileSync(new URL('../public/assets/style.css', import.meta.url), 'utf8');
@@ -755,10 +756,38 @@ test('素材 ID 通过数据属性传递，答复保存更新 bootstrap 展示�
 
 test('学生报告提交状态使用可复用状态组件', () => {
   assert.ok(teacher.includes('function submissionStatusBadge(status)'));
+  assert.ok(teacher.includes('return statusBadge(status||\'not_submitted\',{fallback:\'未提交\'})'));
   assert.ok(teacher.includes('${submissionStatusBadge(item.submission_status||item.status)}'));
-  assert.ok(teacher.includes("submitted:'gold'"));
-  assert.ok(teacher.includes("needs_revision:'red'"));
   assert.doesNotMatch(teacher, /esc\(item\.submission_status\|\|item\.status\|\|'待提交'\)/);
+  const studentSource = readFileSync(new URL('../public/assets/app.student.js', import.meta.url), 'utf8');
+  assert.ok(studentSource.includes('submissionStatusBadge(status)'));
+  assert.ok(studentSource.includes("task.status==='待完成'?'not_submitted'"));
+  assert.doesNotMatch(studentSource, /\$\{esc\(task\.status\)\}/);
+});
+
+test('状态码统一使用共享中文标签，未知英文码不回退为英文', () => {
+  const statusSource = readFileSync(new URL('../public/assets/app.status.js', import.meta.url), 'utf8');
+  const sandbox = { esc: (value) => String(value ?? '') };
+  vm.runInNewContext(statusSource, sandbox);
+  const codes = ['active', 'inactive', 'disabled', 'draft', 'published', 'withdrawn', 'archived', 'pending', 'in_progress',
+    'submitted', 'reviewed', 'needs_revision', 'not_submitted', 'completed', 'cancelled', 'overdue', 'open', 'closed',
+    'expired', 'present', 'late', 'leave', 'absent', 'unknown', 'exempt', 'not_entered', 'scored', 'ready', 'processing',
+    'uploading', 'uploaded', 'quarantined', 'success', 'error', 'ok', 'failed', 'not_started', 'validated',
+    'confirmed', 'superseded', 'approved', 'rejected', 'answered', 'not_configured', 'not_assigned', 'none',
+    'delivered', 'sent', 'scheduled'];
+  for (const code of codes) {
+    assert.notEqual(sandbox.statusLabel(code), '状态待确认', `状态码 ${code} 缺少中文标签`);
+    assert.doesNotMatch(sandbox.statusLabel(code), /^[a-z_]+$/);
+  }
+  assert.equal(sandbox.statusLabel('some_future_status'), '状态待确认');
+  assert.equal(sandbox.statusLabel('待回答'), '待回答');
+  assert.equal(sandbox.statusBadge('needs_revision'), '<span class="tag red">待补充</span>');
+  assert.equal(sandbox.userRoleLabel('ta'), '助教');
+  assert.ok(html.indexOf('assets/app.status.js') > 0);
+  assert.ok(html.indexOf('assets/app.status.js') < html.indexOf('assets/app.teacher.js'));
+  assert.ok(learning.includes('statusLabel(status)'));
+  assert.ok(knowledge.includes('statusBadge(status)'));
+  assert.ok(admin.includes('adminTableValue(column,row[column.name])'));
 });
 
 test('教师终审提示与是否发布成绩一致', () => {

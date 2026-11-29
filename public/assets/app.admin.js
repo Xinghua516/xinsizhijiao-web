@@ -228,7 +228,7 @@ function renderAdminOnline(){
           ${items.length?items.map(item=>`<tr>
             <td><strong>${esc(item.name||'')}</strong><div class="small muted">${esc(item.email||'')}</div></td>
             <td>${esc(item.collegeName||'—')}</td>
-            <td><span class="tag ${item.accountType==='admin'?'red':'gray'}">${ACCOUNT_TYPE_LABELS[item.accountType]||esc(item.accountType||'')}</span></td>
+            <td><span class="tag ${item.accountType==='admin'?'red':'gray'}">${ACCOUNT_TYPE_LABELS[item.accountType]||'未知类型'}</span></td>
             <td>${adminOnlineStatusChip(item)}</td>
             <td><span title="${esc(item.lastSeenAt||'')}">${esc(adminRelativeTime(item.lastSeenAt))}</span><div class="small muted">${esc(item.lastSeenAt?formatDateTime(item.lastSeenAt):'—')}</div></td>
             <td><span title="${esc(item.userAgent||'')}">${esc(adminDeviceLabel(item.userAgent))}</span><div class="small muted">${esc(item.clientIp||'—')}</div></td>
@@ -279,6 +279,15 @@ async function adminLoadRows(){
     if(current)current.innerHTML='<div class="panel-body"><div class="learning-state is-error">记录读取失败：'+esc(error.message||'请求失败')+'</div><button class="btn btn-ghost btn-sm mt8" onclick="adminLoadRows()">重试</button></div>';
   }
 }
+function adminTableValue(column,value){
+  if(value===null||value===undefined||value==='')return '';
+  const key=String(column.name||'').toLowerCase(),text=String(value);
+  if(/(status|state)$/.test(key))return statusLabel(text,{fallback:text});
+  if(key==='role')return userRoleLabel(text);
+  if(key==='account_type')return ACCOUNT_TYPE_LABELS[text]||text;
+  if(key==='source_type')return KNOWLEDGE_SOURCE_TYPE_LABELS[text]||text;
+  return text;
+}
 function renderAdminTableMain(info){
   const box=$('#adminTableMain');if(!box)return;
   const columns=state.admin.columns||[];
@@ -300,7 +309,7 @@ function renderAdminTableMain(info){
         ${rows.length?rows.map(row=>{
           const keys=Object.fromEntries(state.admin.primaryKeys.map(key=>[key,row[key]]));
           const encoded=encodeURIComponent(JSON.stringify(keys));
-          return `<tr>${columns.map(column=>`<td><span title="${esc(row[column.name])}">${esc(row[column.name]??'')}</span></td>`).join('')}${protectedTable?'':`<td><button class="btn btn-sm btn-ghost" onclick="adminEditRow('${encoded}')">编辑</button><button class="btn btn-sm btn-ghost" onclick="adminDeleteRow('${encoded}')">删除</button></td>`}</tr>`;
+          return `<tr>${columns.map(column=>`<td><span title="${esc(row[column.name])}">${esc(adminTableValue(column,row[column.name]))}</span></td>`).join('')}${protectedTable?'':`<td><button class="btn btn-sm btn-ghost" onclick="adminEditRow('${encoded}')">编辑</button><button class="btn btn-sm btn-ghost" onclick="adminDeleteRow('${encoded}')">删除</button></td>`}</tr>`;
         }).join(''):'<tr><td colspan="'+(columns.length+(protectedTable?0:1))+'" class="empty">暂无记录</td></tr>'}
       </tbody></table></div>
       <div class="learning-actions"><button class="btn btn-ghost btn-sm" ${state.admin.offset<=0?'disabled':''} onclick="adminPage(-1)">上一页</button><span class="small muted">第 ${Math.floor(state.admin.offset/50)+1} 页</span><button class="btn btn-ghost btn-sm" ${rows.length<50?'disabled':''} onclick="adminPage(1)">下一页</button></div>
@@ -617,7 +626,7 @@ function renderAdminPlatformSettings(){
   const box=$('#adminContent'),settings=state.admin.platformSettings||{schoolName:'',defaultRubric:{}};if(!box)return;
   box.innerHTML=`<section class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>学校与默认评分配置</div></div><div class="panel-body">
     <div class="auth-field"><label for="platformSchoolName">学校名称</label><input id="platformSchoolName" maxlength="120" value="${esc(settings.schoolName||'')}" placeholder="用于试卷抬头和平台展示"></div>
-    <div class="auth-field"><label for="platformStorageQuota">租户存储配额（字节）</label><input id="platformStorageQuota" type="number" min="1048576" max="1099511627776" step="1" value="${Number(settings.storageQuotaBytes)||0}"><div class="small muted mt8">当前约 ${esc(knowledgeFileSize(Number(settings.storageQuotaBytes)||0))}；有效 pending 与 ready 文件均计入占用。</div></div>
+    <div class="auth-field"><label for="platformStorageQuota">租户存储配额（字节）</label><input id="platformStorageQuota" type="number" min="1048576" max="1099511627776" step="1" value="${Number(settings.storageQuotaBytes)||0}"><div class="small muted mt8">当前约 ${esc(knowledgeFileSize(Number(settings.storageQuotaBytes)||0))}；处理中与可用文件均计入占用。</div></div>
     <div class="small muted mt8">默认评分维度（合计 100%）</div>
     <div id="platformRubricRows">${Object.entries(settings.defaultRubric||{}).map(([name,value],index)=>`<div class="form-row" data-platform-rubric-row><div class="auth-field"><label>维度名称</label><input data-rubric-name maxlength="80" value="${esc(name)}"></div><div class="auth-field"><label>分值（%）</label><input data-rubric-score type="number" min="0" max="100" step="0.1" value="${Number(value)}"></div><button class="btn btn-sm btn-ghost" onclick="this.closest('[data-platform-rubric-row]').remove()">删除</button></div>`).join('')||'<div class="small muted">暂无评分维度</div>'}</div>
     <button class="btn btn-ghost mt8" onclick="adminAddPlatformRubricRow()">添加维度</button>

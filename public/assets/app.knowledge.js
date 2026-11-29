@@ -266,7 +266,7 @@ function renderKnowledgeSourceSection(note,canEdit){
   const sourceOptions=Object.entries(KNOWLEDGE_SOURCE_TYPE_LABELS).map(([value,label])=>`<option value="${value}">${label}</option>`).join('');
   return `<div class="kb-section-label">来源</div>
     ${sources.length?sources.map(source=>`<div class="kb-link-row" style="display:flex;align-items:center;gap:10px">
-      <div style="flex:1;min-width:0"><b>${esc(KNOWLEDGE_SOURCE_TYPE_LABELS[source.source_type]||source.source_type)}</b><div>${esc(source.label||'未命名来源')}</div><div class="small muted">ID: ${esc(source.source_id)}</div></div>
+      <div style="flex:1;min-width:0"><b>${esc(KNOWLEDGE_SOURCE_TYPE_LABELS[source.source_type]||'其他来源')}</b><div>${esc(source.label||'未命名来源')}</div><div class="small muted">ID: ${esc(source.source_id)}</div></div>
       ${canEdit&&note.id?`<button class="btn btn-ghost btn-sm" onclick="removeKnowledgeSource(${kbJsArg(source.source_id)})">删除</button>`:''}
     </div>`).join(''):'<div class="small muted">暂无来源</div>'}
     ${canEdit&&note.id?`<button type="button" class="inline-disclosure-toggle mt8" aria-expanded="false" aria-controls="kbAddSourceDisclosure" onclick="showAddKnowledgeSource(this)">${ico('plus')}添加来源</button>
@@ -696,9 +696,9 @@ function renderKnowledgeResourceList(){
       const id=knowledgeResourceId(resource),status=knowledgeResourceStatus(resource),published=status==='published',official=resource.tenantId===undefined;
       return `<div class="list-row">
         <div class="lr-main"><div class="lr-title">${esc(resource.title||'未命名知识原件')}</div>
-        <div class="lr-sub">${esc(KNOWLEDGE_RESOURCE_KIND_LABELS[resource.kind]||resource.kind||'未分类')} · 版本 ${esc(resource.version||'—')} · ${esc(knowledgeFileSize(resource.sizeBytes??resource.size_bytes??resource.fileSize))} · ${esc(knowledgeDateTime(resource.updated_at||resource.updatedAt))}</div>
+        <div class="lr-sub">${esc(KNOWLEDGE_RESOURCE_KIND_LABELS[resource.kind]||'未分类')} · 版本 ${esc(resource.version||'—')} · ${esc(knowledgeFileSize(resource.sizeBytes??resource.size_bytes??resource.fileSize))} · ${esc(knowledgeDateTime(resource.updated_at||resource.updatedAt))}</div>
         <div class="small muted">${esc(knowledgeResourceFileName(resource))} · ${Array.isArray(resource.passages)?resource.passages.length:Number(resource.passageCount)||0} 条片段${official?' · 官方共享，只读':''}</div></div>
-        <div class="pill-row"><span class="tag ${published?'green':status==='withdrawn'?'gray':'gold'}">${esc(KNOWLEDGE_RESOURCE_STATUS_LABELS[status]||status)}</span>
+        <div class="pill-row">${statusBadge(status)}
         ${official?'<span class="tag gray">官方共享·只读</span>':''}
         ${published?knowledgeResourceDownloadLink(resource,'inline'):''}
         ${published?knowledgeResourceDownloadLink(resource,'attachment'):''}
@@ -781,7 +781,7 @@ function showKnowledgeResourceUpload(){
       <div class="auth-tip">原件将直传至文件服务，上传并确认完成后才会保存知识资源。passages 用于检索与 AI 依据，至少需要一条包含 text 的片段。</div>
       <div class="auth-field"><label for="kbResourceFile">知识原件</label><input id="kbResourceFile" type="file" required onchange="updateKnowledgeResourceFile(this)"><div id="kbResourceFileInfo" class="small muted mt8" role="status"></div></div>
       <div class="auth-field"><label for="kbResourceTitle">标题</label><input id="kbResourceTitle" required placeholder="例如：习近平新时代中国特色社会主义思想概论课件"></div>
-      <div class="auth-field"><label for="kbResourceKind">类型</label><select id="kbResourceKind" required>${Object.entries(KNOWLEDGE_RESOURCE_KIND_LABELS).map(([value,label])=>`<option value="${value}">${label}（${value}）</option>`).join('')}</select></div>
+      <div class="auth-field"><label for="kbResourceKind">类型</label><select id="kbResourceKind" required>${Object.entries(KNOWLEDGE_RESOURCE_KIND_LABELS).map(([value,label])=>`<option value="${value}">${label}</option>`).join('')}</select></div>
       <div class="auth-field"><label for="kbResourceVersion">版本</label><input id="kbResourceVersion" required placeholder="例如：2026 秋季版"></div>
       <div class="auth-field"><label for="kbResourcePassages">passages JSON</label><textarea id="kbResourcePassages" rows="8" required placeholder='[{"chapter":"第三章","title":"实践与认识","slide":12,"text":"课件正文…"}]'></textarea></div>
       <div class="auth-field"><label for="kbResourceChapters">章节 JSON（可选）</label><textarea id="kbResourceChapters" rows="3" placeholder='[{"code":"第三章","title":"实践与认识","slideCount":12}]'></textarea></div>
@@ -864,7 +864,7 @@ function renderKnowledgeResourceUploadProgress(){
       ${job.phase==='upload'?`<progress max="100" value="${job.progress}" style="width:100%"></progress><div class="small muted mt8">上传进度：${job.progress}%</div>`:''}
     </div>
     ${job.error?`<div class="auth-error" role="alert">${esc(job.error)}</div>`:''}
-    <div class="small muted mt8">文件：${esc(job.file.name)} · ${esc(knowledgeFileSize(job.file.size))}<br>类型：${esc(job.kind)} · 版本：${esc(job.version)} · ${job.publishNow?'保存后直接发布':'保存为草稿'}</div>`;
+    <div class="small muted mt8">文件：${esc(job.file.name)} · ${esc(knowledgeFileSize(job.file.size))}<br>类型：${esc(KNOWLEDGE_RESOURCE_KIND_LABELS[job.kind]||'未分类')} · 版本：${esc(job.version)} · ${job.publishNow?'保存后直接发布':'保存为草稿'}</div>`;
   modal.querySelector('.modal-foot').innerHTML=job.error
     ?`<button type="button" class="btn btn-ghost" onclick="showKnowledgeResources()">返回列表</button><button id="kbResourceUploadRetry" type="button" class="btn btn-primary" onclick="uploadKnowledgeResource(true)">${job.phase==='create'?'重试保存':'重试上传'}</button>`
     :`<button type="button" class="btn btn-primary" disabled>${job.busy?'处理中…':'请稍候'}</button>`;

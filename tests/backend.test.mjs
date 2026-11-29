@@ -1193,6 +1193,8 @@ test('管理员治理概览聚合存储、通知与成绩且成绩导出留审�
   const safeCsv = examResultsCsv([{ studentNo: '=1+1', studentName: '@formula', status: 'scored', score: 90, publishedAt: '2026-11-27T00:00:00.000Z' }]);
   assert.match(safeCsv, /"'=1\+1"/);
   assert.match(safeCsv, /"'@formula"/);
+  assert.match(safeCsv, /"已评分"/);
+  assert.doesNotMatch(safeCsv, /"scored"/);
 });
 
 test('管理员在线状态来自真实会话、实时连接并按租户隔离', async () => {

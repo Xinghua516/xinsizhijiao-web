@@ -413,10 +413,12 @@ function csvCell(value) {
   return `"${text.replaceAll('"', '""')}"`;
 }
 
+const EXAM_SCORE_STATUS_LABELS = { scored: '已评分', absent: '缺考', exempt: '免考', not_entered: '未录入' };
+
 export function examResultsCsv(items = []) {
   const rows = [['学号', '姓名', '状态', '分数', '发布时间']];
   for (const item of items) {
-    rows.push([item.studentNo, item.studentName, item.status, item.score ?? '', item.publishedAt || '']);
+    rows.push([item.studentNo, item.studentName, EXAM_SCORE_STATUS_LABELS[item.status] || '状态待确认', item.score ?? '', item.publishedAt || '']);
   }
   return '\uFEFF' + rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
 }

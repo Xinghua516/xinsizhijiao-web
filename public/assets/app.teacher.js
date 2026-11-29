@@ -48,7 +48,7 @@ function showTodayReminders(trigger){
 }
 function showPrepQuestions(trigger){
   const qs=state.data.questions||[],panelId=inlineDisclosureId('prep-questions','main');
-  const body=`<div class="small bold mb8">预习问题清单 · 按提交时间排序</div>${qs.length?qs.slice(0,10).map((q,i)=>`<div class="list-row clickable" onclick="openQuestionDrawer('${q.id}',this)"><span class="lr-mark ${i<3?'red':''}"></span><div class="lr-main"><div class="lr-title">${esc(q.question||q.title||'学生提问')}</div><div class="lr-sub">${esc(q.category||'预习提问')} · ${q.anonymous?'匿名':'实名'} · ${esc(q.status||'待回答')}</div></div></div>`).join(''):'<div class="small muted" style="padding:20px;text-align:center">当前暂无预习问题记录。</div>'}<button class="btn btn-ghost btn-sm mt12" onclick="closeInlineDisclosure('${panelId}')">收起清单</button>`;
+  const body=`<div class="small bold mb8">预习问题清单 · 按提交时间排序</div>${qs.length?qs.slice(0,10).map((q,i)=>`<div class="list-row clickable" onclick="openQuestionDrawer('${q.id}',this)"><span class="lr-mark ${i<3?'red':''}"></span><div class="lr-main"><div class="lr-title">${esc(q.question||q.title||'学生提问')}</div><div class="lr-sub">${esc(q.category||'预习提问')} · ${q.anonymous?'匿名':'实名'} · ${esc(statusLabel(q.status,{fallback:'待回答'}))}</div></div></div>`).join(''):'<div class="small muted" style="padding:20px;text-align:center">当前暂无预习问题记录。</div>'}<button class="btn btn-ghost btn-sm mt12" onclick="closeInlineDisclosure('${panelId}')">收起清单</button>`;
   mountInlineDisclosure(panelId,trigger,body,{toggle:Boolean(trigger)});
 }
 function reorderTasks(){state.taskReversed=!state.taskReversed;render();toast(state.taskReversed?'任务顺序已反转':'任务已恢复默认顺序');}
@@ -192,7 +192,7 @@ async function analyzeCurrentPaper(){
 async function showCoursewareDiff(){
   const kb=(typeof KB!=='undefined'&&KB)?KB:null,meta=kb?.meta||{};
   let documents=[],documentError='';try{documents=(await api('/api/knowledge/documents')).items||[];}catch(error){documentError=error.message||'知识版本读取失败';}
-  openDrawer('课程知识来源与版本',`${infoRows([['知识来源',esc(meta.source||'课程资料')],['章节数量',(kb?.chapters||[]).length+' 章'],['课件页数',(meta.slides||0)+' 页'],['来源文档',(meta.documents||0)+' 份'],['检索片段',(kb?.passages||[]).length+' 条'],['学生问题',(meta.questions||0)+' 题'],['教学参考',(meta.reports||0)+' 份']])}<div class="drawer-section"><h3>版本记录</h3>${documentError?`<div class="auth-error">${esc(documentError)} <button class="btn btn-sm btn-ghost" onclick="showCoursewareDiff()">重试</button></div>`:documents.length?documents.map(doc=>{const types={courseware:'课件',textbook:'教材',syllabus:'课程标准',question:'问题清单',teaching_reference:'教学参考'};return `<div class="notification-row"><div><b>${esc(doc.title)}</b><p>${esc(types[doc.source_type]||doc.source_type||'课件')} · 版本 ${esc(doc.version||'—')} · ${esc(doc.status==='active'?'生效':'归档')} · ${doc.passages?.length||0} 个片段</p></div></div>`;}).join(''):'<p class="small muted">暂无版本记录</p>'}</div><button class="btn btn-primary" onclick="closeDrawer();navigateTo('t-knowledge')">管理知识库</button>`);
+  openDrawer('课程知识来源与版本',`${infoRows([['知识来源',esc(meta.source||'课程资料')],['章节数量',(kb?.chapters||[]).length+' 章'],['课件页数',(meta.slides||0)+' 页'],['来源文档',(meta.documents||0)+' 份'],['检索片段',(kb?.passages||[]).length+' 条'],['学生问题',(meta.questions||0)+' 题'],['教学参考',(meta.reports||0)+' 份']])}<div class="drawer-section"><h3>版本记录</h3>${documentError?`<div class="auth-error">${esc(documentError)} <button class="btn btn-sm btn-ghost" onclick="showCoursewareDiff()">重试</button></div>`:documents.length?documents.map(doc=>{const types={courseware:'课件',textbook:'教材',syllabus:'课程标准',question:'问题清单',teaching_reference:'教学参考'};return `<div class="notification-row"><div><b>${esc(doc.title)}</b><p>${esc(types[doc.source_type]||'其他资料')} · 版本 ${esc(doc.version||'—')} · ${esc(doc.status==='active'?'生效':'归档')} · ${doc.passages?.length||0} 个片段</p></div></div>`;}).join(''):'<p class="small muted">暂无版本记录</p>'}</div><button class="btn btn-primary" onclick="closeDrawer();navigateTo('t-knowledge')">管理知识库</button>`);
 }
 function remindAbsentees(){
   if(typeof learningStore==='undefined'){toast('补学模块尚未加载');return;}
@@ -250,7 +250,7 @@ PAGES_T['t-home']=function(){
   </div>
   <div class="grid-7-5 dashboard-grid">
     <section class="panel"><div class="panel-head"><div class="panel-title">待处理事项 <span class="sub">${orderedTasks.length} 项</span></div><button type="button" class="btn btn-sm btn-ghost" onclick="reorderTasks()">${state.taskReversed?'恢复顺序':'反转顺序'}</button></div>
-      <div class="panel-body tight">${orderedTasks.length?orderedTasks.map(task=>`<div class="list-row clickable" onclick="openTeacherTaskEncoded('${encodeTeacherTask(task)}',this)"><span class="lr-mark ${task.status==='待处理'?'red':''}"></span><div class="lr-main"><div class="lr-title">${esc(task.title)}</div><div class="lr-sub">${esc(task.kind==='reminder'?formatDateTime(task.detail):(task.detail||''))}</div></div><span class="tag ${task.status==='待处理'?'red':task.status==='已开启'?'green':'blue'}">${esc(task.status)}</span></div>`).join(''):'<div class="empty">暂无待办事项</div>'}
+      <div class="panel-body tight">${orderedTasks.length?orderedTasks.map(task=>`<div class="list-row clickable" onclick="openTeacherTaskEncoded('${encodeTeacherTask(task)}',this)"><span class="lr-mark ${task.status==='待处理'?'red':''}"></span><div class="lr-main"><div class="lr-title">${esc(task.title)}</div><div class="lr-sub">${esc(task.kind==='reminder'?formatDateTime(task.detail):(task.detail||''))}</div></div><span class="tag ${task.status==='待处理'?'red':task.status==='已开启'?'green':'blue'}">${esc(statusLabel(task.status))}</span></div>`).join(''):'<div class="empty">暂无待办事项</div>'}
       </div>
     </section>
     <section class="panel"><div class="panel-head"><div class="panel-title">班级学习情况</div><button class="btn btn-sm btn-ghost" onclick="navigateTo('t-analytics')">详细学情 →</button></div><div class="panel-body">
@@ -470,7 +470,7 @@ async function saveProgressDraft(){
 }
 function progressStatusBadge(status){
   const tones={'已完成':'green','下次课':'gold','待补齐':'red'};
-  return `<span class="tag ${tones[status]||'gray'}">${esc(status||'待补齐')}</span>`;
+  return `<span class="tag ${tones[status]||'gray'}">${esc(statusLabel(status,{fallback:'待补齐'}))}</span>`;
 }
 function renderProgressHistory(){
   const box=$('#progressHistory');if(!box)return;
@@ -554,7 +554,7 @@ ${head('课前学情','',`
 </div>
 <div class="grid-7-5">
   <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>学生问题清单<span class="sub">按提交时间排序</span></div></div><div class="panel-body tight">
-    ${questions.length?questions.slice(0,10).map((question,index)=>`<div class="list-row clickable" onclick="openQuestionDrawer('${question.id}',this)"><span class="q-rank ${index<2?'':'gray'}">${index+1}</span><div class="lr-main"><div class="lr-title">${esc(question.question)}</div><div class="lr-sub">${esc(question.category||'预习提问')} · ${question.anonymous?'匿名':'实名'} · ${esc(question.status||'待回答')}</div></div><span class="tag ${question.status==='待回答'?'red':'green'}">${esc(question.status||'待回答')}</span></div>`).join(''):'<div class="small muted" style="padding:20px;text-align:center">暂无预习问题</div>'}
+    ${questions.length?questions.slice(0,10).map((question,index)=>`<div class="list-row clickable" onclick="openQuestionDrawer('${question.id}',this)"><span class="q-rank ${index<2?'':'gray'}">${index+1}</span><div class="lr-main"><div class="lr-title">${esc(question.question)}</div><div class="lr-sub">${esc(question.category||'预习提问')} · ${question.anonymous?'匿名':'实名'} · ${esc(statusLabel(question.status,{fallback:'待回答'}))}</div></div><span class="tag ${question.status==='待回答'?'red':'green'}">${esc(statusLabel(question.status,{fallback:'待回答'}))}</span></div>`).join(''):'<div class="small muted" style="padding:20px;text-align:center">暂无预习问题</div>'}
   </div></div>
   <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>学习记录</div></div><div class="panel-body">
     <div class="notice">${ico('spark','ni')}<div><div class="notice-t">待回答问题</div><div class="notice-d">${pending.length} 条问题待回答</div></div></div>
@@ -926,12 +926,8 @@ function nextAttendanceSession(info,now=new Date()){return attendanceSessions(in
 function attendanceClass(){const rows=attendClasses(),matched=rows.map(info=>({info,session:currentAttendanceSession(info)})).find(item=>item.session);return rows.find(x=>x.id===state.attendClass)||matched?.info||rows[0];}
 function currentAttendanceClasses(){return attendClasses().filter(info=>currentAttendanceSession(info));}
 function attendanceEndpoint(course,session){return `/api/courses/${encodeURIComponent(course)}/sessions/${encodeURIComponent(session)}/attendance`;}
-const LEARNING_STATUS_LABELS={not_configured:'未安排',pending:'待完成',submitted:'已提交',closed:'已关闭',overdue:'已逾期',unknown:'未确认',present:'出勤',late:'迟到',leave:'请假',absent:'缺席',not_assigned:'未安排',reviewed:'已复核',needs_revision:'待补充',none:'无补学',in_progress:'进行中',completed:'已完成',cancelled:'已取消'};
 function submissionStatusBadge(status){
-  const value=status||'not_submitted';
-  const tones={submitted:'gold',reviewed:'green',needs_revision:'red',not_submitted:'gray'};
-  const labels={...LEARNING_STATUS_LABELS,not_submitted:'未提交'};
-  return `<span class="tag ${tones[value]||'gray'}">${esc(labels[value]||value)}</span>`;
+  return statusBadge(status||'not_submitted',{fallback:'未提交'});
 }
 function openLearningStatus(classId='',sessionId=''){
  const info=classId?attendClasses().find(x=>x.id===classId):attendanceClass();if(!info)return toast('未找到可管理班级');
@@ -946,7 +942,7 @@ async function loadLearningStatus(picker){
  try{
   const data=await api(`/api/courses/${encodeURIComponent(info.course_id)}/sessions/${encodeURIComponent(sid)}/learning-status`);
   if(data.courseSessionId!==sid)throw Error('课次状态响应不匹配');
-  box.innerHTML=data.items?.length?`<div class="learning-table-wrap"><table class="learning-table"><thead><tr><th>学生</th><th>课前</th><th>考勤</th><th>课堂任务</th><th>补学</th></tr></thead><tbody>${data.items.map(x=>`<tr><td>${esc(x.studentName)}<div class="small muted">${esc(x.studentNo||'')}</div></td>${[x.preclassStatus,x.attendanceStatus,x.classTaskStatus,x.remedialStatus].map(status=>`<td><span class="learning-status">${esc(LEARNING_STATUS_LABELS[status]||status)}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div><details class="mt16"><summary>统计口径</summary><pre>${esc(JSON.stringify(data.metricDefinitions,null,2))}</pre></details>`:'<div class="learning-state">本课次暂无学生名单。</div>';
+  box.innerHTML=data.items?.length?`<div class="learning-table-wrap"><table class="learning-table"><thead><tr><th>学生</th><th>课前</th><th>考勤</th><th>课堂任务</th><th>补学</th></tr></thead><tbody>${data.items.map(x=>`<tr><td>${esc(x.studentName)}<div class="small muted">${esc(x.studentNo||'')}</div></td>${[x.preclassStatus,x.attendanceStatus,x.classTaskStatus,x.remedialStatus].map(status=>`<td><span class="learning-status">${esc(statusLabel(status))}</span></td>`).join('')}</tr>`).join('')}</tbody></table></div><details class="mt16"><summary>统计口径</summary><pre>${esc(JSON.stringify(data.metricDefinitions,null,2))}</pre></details>`:'<div class="learning-state">本课次暂无学生名单。</div>';
  }catch(e){box.innerHTML=`<div class="learning-state is-error">${esc(e.message||'读取失败')}</div>`;}
 }
 function openAttendanceEditor(classId='',sessionId=''){
@@ -1051,7 +1047,7 @@ function teacherAttendanceCheckinPanel(info,session){
             <div class="checkin-active-actions"><button class="btn btn-sm btn-ghost" onclick="closeTeacherAttendanceCheckin('${esc(active.id)}')">结束签到</button></div>
           </div>
         </div>`:latest?`<div class="learning-note">上次签到：${esc(latest.status==='closed'?'已结束':'已过期')} · 已签 ${latest.signedCount||0} / ${latest.rosterCount||0} 人</div>`:''}
-        ${loading?'<div class="empty">正在读取真实签到名单…</div>':records.length?`<div class="checkin-roster">${records.map(row=>{const signed=['present','late'].includes(row.status);return `<div class="checkin-person ${signed?'is-signed':''}"><div><b>${esc(row.studentName)}</b><small>${esc(row.studentNo||'')}</small></div><span class="tag ${signed?'green':'gray'}">${esc(ATTENDANCE_STATUS[row.status]||'未确认')}</span></div>`;}).join('')}</div>`:'<div class="empty">本节课暂无学生名单。</div>'}
+        ${loading?'<div class="empty">正在读取真实签到名单…</div>':records.length?`<div class="checkin-roster">${records.map(row=>{const signed=['present','late'].includes(row.status);return `<div class="checkin-person ${signed?'is-signed':''}"><div><b>${esc(row.studentName)}</b><small>${esc(row.studentNo||'')}</small></div><span class="tag ${signed?'green':'gray'}">${esc(statusLabel(row.status,{fallback:'未确认'}))}</span></div>`;}).join('')}</div>`:'<div class="empty">本节课暂无学生名单。</div>'}
       `}
     </div>
   </section>`;

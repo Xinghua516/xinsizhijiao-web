@@ -291,7 +291,7 @@ PAGES_S['s-home']=function(){
   </div>
   <div class="grid-7-5 dashboard-grid">
     <section class="panel"><div class="panel-head"><div class="panel-title">学习任务</div><button class="btn btn-sm btn-ghost" onclick="navigateTo('s-preview')">课前预习 →</button></div>
-      <div class="panel-body tight">${tasks.length?tasks.map(task=>`<div class="list-row"><span class="lr-mark ${task.status==='待完成'?'red':''}"></span><div class="lr-main"><div class="lr-title">${esc(task.title)}</div><div class="lr-sub">${esc(task.chapter||'')}${task.dueAt?' · 截止 '+esc(task.dueAt.slice(0,10)):''}</div></div><span class="tag ${task.status==='待完成'?'red':'green'}">${esc(task.status)}</span></div>`).join(''):'<div class="student-next-step"><span>下一步</span><b>完成本周课前预习</b><button type="button" class="btn btn-sm btn-ghost" onclick="startTodayStudy()">进入预习 →</button></div>'}</div>
+      <div class="panel-body tight">${tasks.length?tasks.map(task=>{const status=task.status==='待完成'?'not_submitted':task.status||'not_submitted';return `<div class="list-row"><span class="lr-mark ${['not_submitted','needs_revision'].includes(status)?'red':''}"></span><div class="lr-main"><div class="lr-title">${esc(task.title)}</div><div class="lr-sub">${esc(task.chapter||'')}${task.dueAt?' · 截止 '+esc(task.dueAt.slice(0,10)):''}</div></div>${submissionStatusBadge(status)}</div>`;}).join(''):'<div class="student-next-step"><span>下一步</span><b>完成本周课前预习</b><button type="button" class="btn btn-sm btn-ghost" onclick="startTodayStudy()">进入预习 →</button></div>'}</div>
     </section>
     <section class="panel"><div class="panel-head"><div class="panel-title">学习入口</div></div><div class="panel-body student-actions">
       <button onclick="navigateTo('s-preview')"><span class="action-icon">${ico('prep')}</span><span><b>课前预习</b><small>提交问题与关注点</small></span><span class="action-arrow">→</span></button>
@@ -312,8 +312,7 @@ function openStudentDebate(){
 function studentAttendanceHistoryPanel(){
   const rows=(state.data.attendanceHistory||[]).slice(0,8);
   if(!rows.length)return '';
-  const labels={present:'出勤',late:'迟到',leave:'请假',absent:'缺席',unknown:'未确认'};
-  return `<section class="panel student-attendance-history"><div class="panel-head"><div><div class="panel-title"><span class="dot"></span>我的考勤</div><div class="small muted">仅显示本人真实考勤记录</div></div><button class="btn btn-sm btn-ghost" onclick="refreshStudentAttendanceHistory()">刷新</button></div><div class="panel-body tight"><div class="learning-table-wrap"><table class="learning-table"><thead><tr><th>日期</th><th>课程</th><th>班级</th><th>状态</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${esc(String(row.starts_at||row.date||'').slice(0,10))}</td><td>${esc(row.course_name)}</td><td>${esc(row.class_name)}</td><td><span class="tag ${['present','late'].includes(row.status)?'green':row.status==='absent'?'red':'gray'}">${esc(labels[row.status]||row.status)}</span></td></tr>`).join('')}</tbody></table></div></div></section>`;
+  return `<section class="panel student-attendance-history"><div class="panel-head"><div><div class="panel-title"><span class="dot"></span>我的考勤</div><div class="small muted">仅显示本人真实考勤记录</div></div><button class="btn btn-sm btn-ghost" onclick="refreshStudentAttendanceHistory()">刷新</button></div><div class="panel-body tight"><div class="learning-table-wrap"><table class="learning-table"><thead><tr><th>日期</th><th>课程</th><th>班级</th><th>状态</th></tr></thead><tbody>${rows.map(row=>`<tr><td>${esc(String(row.starts_at||row.date||'').slice(0,10))}</td><td>${esc(row.course_name)}</td><td>${esc(row.class_name)}</td><td>${statusBadge(row.status,{fallback:'未确认'})}</td></tr>`).join('')}</tbody></table></div></div></section>`;
 }
 async function refreshStudentAttendanceHistory(){
   try{const data=await api('/api/me/attendance');state.data.attendanceHistory=data.items||[];render();}catch(error){toast(error.message||'考勤读取失败');}
@@ -431,7 +430,7 @@ ${head('课前预习','',`
       <button class="btn btn-sm btn-primary" onclick="submitQuestion()">${ico('send')}提交问题</button>
     </div>
     <div class="small muted">我提交的问题（${myQuestions.length}）</div>
-    ${myQuestions.length?myQuestions.map((question,index)=>`<div class="list-row clickable" onclick="openQuestionDrawer('${question.id}')"><span class="q-rank">${index+1}</span><div class="lr-main"><div class="lr-title">${esc(question.question)}</div><div class="lr-sub">${esc(question.category||'基础理解')}${question.anonymous?' · 匿名':''} · ${new Date(question.created_at).toLocaleDateString('zh-CN')}</div></div><span class="tag ${question.status==='已回答'?'green':'gray'}">${esc(question.status||'待回答')}</span></div>`).join(''):'<div class="small muted mt8" style="padding:16px;text-align:center">暂无提问</div>'}
+    ${myQuestions.length?myQuestions.map((question,index)=>`<div class="list-row clickable" onclick="openQuestionDrawer('${question.id}')"><span class="q-rank">${index+1}</span><div class="lr-main"><div class="lr-title">${esc(question.question)}</div><div class="lr-sub">${esc(question.category||'基础理解')}${question.anonymous?' · 匿名':''} · ${new Date(question.created_at).toLocaleDateString('zh-CN')}</div></div>${statusBadge(question.status,{fallback:'待回答'})}</div>`).join(''):'<div class="small muted mt8" style="padding:16px;text-align:center">暂无提问</div>'}
   </div></div>
 </div>`;};
 
