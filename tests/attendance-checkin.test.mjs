@@ -14,7 +14,7 @@ config.dbSchema = schema;
 config.nodeEnv = 'test';
 process.env.NODE_ENV = 'test';
 
-const { closeDb, get, migrate, run } = await import('../server/db.mjs');
+const { all, closeDb, get, migrate, run } = await import('../server/db.mjs');
 const { publicUser } = await import('../server/auth.mjs');
 const { attendanceCheckinQr, closeAttendanceCheckin, expireDueAttendanceCheckins, startAttendanceCheckin, studentActiveAttendanceCheckins, submitAttendanceCheckin, teacherAttendanceCheckinView } = await import('../server/services/attendance-checkins.mjs');
 
@@ -57,6 +57,14 @@ for (const studentId of [...studentIds, outsiderId]) {
 for (const [index, studentId] of studentIds.entries()) {
   await run(`INSERT INTO class_members(tenant_id, course_id, class_id, user_id, student_no)
     VALUES (?, ?, ?, ?, ?)`, tenantId, courseId, classId, studentId, `CI-${index + 1}`);
+}
+for (const [index, title] of ['签到课件·第一章', '签到课件·第二章'].entries()) {
+  const documentId = `checkin-courseware-${index}-${randomUUID()}`;
+  await run(`INSERT INTO knowledge_documents(id, tenant_id, title, version, course_id, status, source_type)
+    VALUES (?, ?, ?, 'v1', ?, 'active', 'courseware')`, documentId, tenantId, title, courseId);
+  await run(`INSERT INTO knowledge_passages(id, document_id, tenant_id, chapter, title, text, chapter_code, chunk_index)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0)`, `checkin-passage-${index}-${randomUUID()}`, documentId, tenantId,
+  `第${index + 1}章`, title, `${title}正文`, String(index + 1).padStart(2, '0'));
 }
 teacher = await publicUser(await get('SELECT * FROM users WHERE id = ?', teacherId));
 students = await Promise.all(studentIds.map(async (id) => publicUser(await get('SELECT * FROM users WHERE id = ?', id))));
@@ -127,9 +135,27 @@ test('关闭签到将未签学生记为缺席并通过既有补学流程处理',
   const absent = await get(`SELECT ar.status FROM attendance_records ar JOIN attendance a ON a.id = ar.attendance_id
     WHERE ar.user_id = ? AND a.course_session_id = ?`, students[2].id, sessionId);
   assert.equal(absent.status, 'absent');
-  const remedial = await get(`SELECT status FROM remedial_tasks
+  const remedial = await get(`SELECT id, status FROM remedial_tasks
     WHERE tenant_id = ? AND course_session_id = ? AND student_user_id = ?`, tenantId, sessionId, students[2].id);
   assert.equal(remedial.status, 'pending');
+  const resources = await all(`SELECT resource_kind, label FROM remedial_task_resources
+    WHERE tenant_id = ? AND task_id = ? ORDER BY sort_order`, tenantId, remedial.id);
+  assert.equal(resources.length, 2, '未签到补学任务必须携带当前课程的有效课件');
+  assert.equal(resources[0].resource_kind, 'knowledge');
+  assert.equal(resources[0].label, '签到课件·第一章');
+  assert.equal(resources[1].label, '签到课件·第二章');
+  const notice = await get(`SELECT href, title FROM notifications
+    WHERE tenant_id = ? AND user_id = ? AND event_type = 'remedial.assigned'
+    ORDER BY created_at DESC LIMIT 1`, tenantId, students[2].id);
+  assert.ok(notice);
+  assert.match(notice.href, /tab=remedial/);
+  assert.match(notice.href, new RegExp(`task=${remedial.id}`));
+  const closeNotice = await get(`SELECT title, href FROM notifications
+    WHERE tenant_id = ? AND user_id = ? AND event_type = 'attendance.checkin_closed'
+    ORDER BY created_at DESC LIMIT 1`, tenantId, students[2].id);
+  assert.match(closeNotice.title, /补学/);
+  assert.match(closeNotice.href, /tab=remedial/);
+  assert.match(closeNotice.href, new RegExp(`session=${sessionId}`));
   await assert.rejects(() => submitAttendanceCheckin(students[2], before.active.code), (error) => error.code === 'CHECKIN_NOT_ACTIVE');
 });
 

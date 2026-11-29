@@ -324,12 +324,19 @@ export async function closeAttendanceCheckin(user, checkinId, { status = 'closed
       remark: row.remark || (row.status === 'unknown' ? '签到时间内未签到' : ''),
     }));
     const saved = await saveSessionAttendance(user, locked.course_id, locked.course_session_id, { classId: locked.class_id, records });
+    const absentStudents = new Set((saved.records || []).filter((row) => row.status === 'absent')
+      .map((row) => String(row.userId || row.studentId || '')));
     for (const student of await rosterUsers(user.tenantId, locked.class_id)) {
+      const absent = absentStudents.has(String(student.id));
       await notify({
         tenantId: user.tenantId, userId: student.id,
-        title: '课堂签到已结束', detail: saved.summary.absent ? `本次签到有 ${saved.summary.absent} 人缺席，请查看本人考勤。` : '本次签到已结束，请查看本人考勤。',
+        title: absent ? '未签到：已生成补学任务和课件' : '课堂签到已结束',
+        detail: absent ? '你本次未签到，已标记缺席并推送补学课件，请到“我的补学”查看并完成学习记录。'
+          : saved.summary.absent ? `本次签到有 ${saved.summary.absent} 人缺席，请查看本人考勤。` : '本次签到已结束，请查看本人考勤。',
         eventType: 'attendance.checkin_closed', courseId: locked.course_id,
-        entityType: 'attendance_checkin', entityId: locked.id, href: `#/s-home?course=${encodeURIComponent(locked.course_id)}&session=${encodeURIComponent(locked.course_session_id)}`,
+        entityType: 'attendance_checkin', entityId: locked.id,
+        href: absent ? `#/s-learning?course=${encodeURIComponent(locked.course_id)}&session=${encodeURIComponent(locked.course_session_id)}&tab=remedial`
+          : `#/s-home?course=${encodeURIComponent(locked.course_id)}&session=${encodeURIComponent(locked.course_session_id)}`,
         dedupeKey: `attendance-checkin:${locked.id}:closed:${student.id}`,
       });
     }

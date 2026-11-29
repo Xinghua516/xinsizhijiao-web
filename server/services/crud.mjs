@@ -719,7 +719,25 @@ export async function saveSessionAttendance(user, courseId, sessionId, payload) 
     { sessionDto: true, notifyChanges: payload?.notifyChanges !== false });
 }
 
-function remedialCoursewareResources() {
+async function remedialCoursewareResources(tenantId, courseId) {
+  const courseRows = await all(`SELECT DISTINCT ON (d.id) d.id AS document_id, d.title AS document_title,
+      d.version, p.id AS passage_id, COALESCE(p.chapter_code, p.chapter, '') AS chapter_code, p.chapter
+    FROM knowledge_documents d
+    JOIN knowledge_passages p ON p.document_id = d.id AND p.tenant_id = d.tenant_id
+    WHERE d.tenant_id = ? AND d.course_id = ? AND d.source_type = 'courseware' AND d.status = 'active'
+    ORDER BY d.id, p.chunk_index`, tenantId, courseId);
+  const courseResources = courseRows
+    .sort((a, b) => Number(a.chapter_code) - Number(b.chapter_code)
+      || String(a.chapter_code || '').localeCompare(String(b.chapter_code || ''))
+      || String(a.chapter || '').localeCompare(String(b.chapter || '')))
+    .slice(0, 20)
+    .map((row, index) => ({
+      kind: 'knowledge', id: row.passage_id,
+      version: row.version || '',
+      label: row.document_title || row.chapter || '课程课件',
+      sortOrder: index,
+    }));
+  if (courseResources.length) return courseResources;
   const library = publicKnowledgeLibrary();
   const documents = new Map();
   for (const passage of library.passages) {
@@ -913,7 +931,7 @@ export async function saveAttendance(user, payload, { sessionDto = false, notify
         AND status IN (${unfinishedRemedialStatusSql})
       RETURNING id, student_user_id, status, updated_at`, tenantId, courseId, session.id,
     [...rosterIds].filter((studentId) => !absentInSession.has(studentId)), ...unfinishedRemedialStatuses);
-    const courseware = [...created, ...renewed].length ? remedialCoursewareResources() : [];
+    const courseware = [...created, ...renewed].length ? await remedialCoursewareResources(tenantId, courseId) : [];
     for (const task of [...created, ...renewed]) {
       for (const resource of courseware) {
         await run(`INSERT INTO remedial_task_resources(id, tenant_id, task_id, resource_kind, resource_id, resource_version, label, sort_order)
