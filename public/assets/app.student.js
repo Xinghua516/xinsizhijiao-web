@@ -280,7 +280,7 @@ PAGES_S['s-home']=function(){
   <section class="student-course-hero" aria-label="当前课程">
     <div class="student-course-art" aria-hidden="true"></div>
     <div class="student-course-copy"><div class="eyebrow">我的课程 · ${esc(course.code||'')}</div><h2>${esc(course.name||'暂未加入课程')}</h2><p>${esc(course.term||'')}</p><button class="btn btn-light" onclick="navigateTo('s-preview')">进入本周预习 ${ico('arrow')}</button></div>
-    <div class="student-progress"><div class="progress-ring" style="--progress:${Math.max(0,Math.min(100,Number(home.progress)||0))}%"><span>${Number(home.progress)||0}<small>%</small></span></div><span>课程进度</span></div>
+    <div class="student-progress"><div class="progress-ring" style="--progress:${Math.max(0,Math.min(100,Number(home.progress)||0))}%"><span>${Number(home.progress)||0}<small>%</small></span></div><span>课程学习进度</span></div>
   </section>
   ${studentAttendanceCheckinCard()}
   ${studentAttendanceHistoryPanel()}
@@ -460,6 +460,7 @@ PAGES_S['s-progress']=function(){
   const concepts=(state.knowledge?.notes||[]).slice(0,2).map(note=>note.title).filter(Boolean);
   const conceptQuestion=concepts.length>1?`你觉得“${concepts[0]}”和“${concepts[1]}”之间有什么关系？`:'请选择一个核心概念，思考它与课程其他概念的关系。';
   const progressRows=(state.data.studentHome?.chapterProgress?.[currentCourse()?.id]||[]);
+  const teaching=state.data.studentHome?.classTeachingProgress?.[currentCourse()?.id];
   const currentChapterIndex=Math.max(0,progressRows.findIndex(row=>row.status!=='not_started'));
   const opts=chapters.map((c,i)=>`<option value="${i}">${esc(c.code+' '+c.title)}</option>`).join('');
   return `
@@ -467,7 +468,8 @@ ${head('学习进度与知识图谱','',`
   <button class="btn btn-primary" onclick="genStudyReport()">${ico('chart')}生成学习报告</button>`)}
 <div id="studyReportDisclosure" class="inline-disclosure" hidden aria-live="polite"><div class="inline-disclosure-body"></div></div>
 <div class="progress-layout mt16">
-  <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>章节学习进度<span class="sub">共 ${chapters.length} 章</span></div></div><div class="panel-body">
+  <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>章节学习进度<span class="sub">共 ${chapters.length} 章${teaching?` · 班级已授课 ${Number(teaching.percent)||0}% (${Number(teaching.completedSessions)||0}/${Number(teaching.totalSessions)||0} 次)`:''}</span></div></div><div class="panel-body">
+    <div class="small muted mb8">章节进度以班级已授课覆盖为基础，叠加本人预习、实践/作业、互动和视频记录；班级已授课按已完成课次统计。</div>
     ${progressRows.length?`<div class="chapter-progress-list">
     ${progressRows.map((row,index)=>{
       const pct=Math.max(0,Math.min(100,Number(row.progress)||0));

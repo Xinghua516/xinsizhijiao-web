@@ -810,6 +810,8 @@ test('教师终审提示与是否发布成绩一致', () => {
 test('学生章节进度使用服务端真实状态，不再机械分摊 100/65/0', () => {
   const student = readFileSync(new URL('../public/assets/app.student.js', import.meta.url), 'utf8');
   assert.ok(student.includes('state.data.studentHome?.chapterProgress?.[currentCourse()?.id]'));
+  assert.ok(student.includes('classTeachingProgress'));
+  assert.ok(student.includes('班级已授课'));
   assert.ok(student.includes("row.status==='completed'?'已完成':row.status==='in_progress'?'进行中':'未学习'"));
   assert.ok(student.includes('chapter-progress-list'));
   assert.ok(student.includes('class="chapter-ring"'));

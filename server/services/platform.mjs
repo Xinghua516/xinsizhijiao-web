@@ -265,29 +265,177 @@ async function dashboardPayload(user, tenantId) {
   };
 }
 
+const normalizeChapterKey = (value) => String(value || '').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+function chapterMarker(value) {
+  const key = normalizeChapterKey(value);
+  const marker = key.match(/第[一二三四五六七八九十百零〇\d]+章/);
+  return marker ? marker[0] : (key.includes('导论') ? '导论' : '');
+}
+function chapterMatches(value, chapter) {
+  const key = normalizeChapterKey(value);
+  if (!key) return false;
+  const marker = chapterMarker(key);
+  if (marker && marker === chapterMarker(chapter.title)) return true;
+  const aliases = [chapter.code, chapter.title, `${chapter.code}${chapter.title}`]
+    .map(normalizeChapterKey).filter(Boolean);
+  return aliases.some((alias) => key === alias || key.startsWith(alias) || (alias.startsWith(key) && key.length >= 2));
+}
+function classScopeMatches(value, names) {
+  const key = normalizeChapterKey(value);
+  if (!key) return false;
+  return names.some((name) => {
+    const target = normalizeChapterKey(name);
+    return target && (key === target || key.includes(target) || (target.includes(key) && key.length >= 2));
+  });
+}
+
 async function studentHomePayload(user, tenantId, meta) {
   const courseIds = await studentCourseIds(user);
   const events = await eventScores(user.id, courseIds);
+  const classRows = courseIds.length ? await all(`SELECT c.id, c.name, c.course_id
+    FROM class_members cm JOIN classes c ON c.id = cm.class_id AND c.tenant_id = cm.tenant_id
+    WHERE cm.tenant_id = ? AND cm.user_id = ? AND c.course_id IN (${placeholders(courseIds)})
+    ORDER BY c.code, c.id`, tenantId, user.id, ...courseIds) : [];
+  const classIds = classRows.map((row) => row.id);
+  const groupRows = classIds.length ? await all(`SELECT DISTINCT tg.id AS group_id, tg.name, tg.course_id
+    FROM teaching_group_classes tgc JOIN teaching_groups tg ON tg.id = tgc.group_id AND tg.tenant_id = tgc.tenant_id
+    WHERE tgc.tenant_id = ? AND tgc.class_id = ANY(?::text[])`, tenantId, classIds) : [];
+  const scopeNamesByCourse = new Map();
+  for (const row of [...classRows, ...groupRows]) {
+    if (!scopeNamesByCourse.has(row.course_id)) scopeNamesByCourse.set(row.course_id, []);
+    scopeNamesByCourse.get(row.course_id).push(row.name);
+  }
   const chapterRows = courseIds.length ? await all(`SELECT id, tenant_id, course_id, code, title, sort_order
     FROM course_chapters WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)}) AND status = 'active'
     ORDER BY course_id, sort_order, id`, tenantId, ...courseIds) : [];
-  const normalizeChapter = (value) => String(value || '').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+  const sessionRows = courseIds.length ? await all(`SELECT id, course_id, group_id, class_id, starts_at, ends_at
+    FROM course_sessions WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)})`, tenantId, ...courseIds) : [];
+  const classTeachingProgress = {};
+  for (const courseId of courseIds) {
+    const myClassIds = new Set(classRows.filter((row) => row.course_id === courseId).map((row) => row.id));
+    const myGroupIds = new Set(groupRows.filter((row) => row.course_id === courseId).map((row) => row.group_id));
+    const relevant = sessionRows.filter((row) => row.course_id === courseId
+      && (myGroupIds.has(row.group_id) || (!row.group_id && myClassIds.has(row.class_id))));
+    const completed = relevant.filter((row) => Date.parse(row.ends_at) <= Date.now()).length;
+    classTeachingProgress[courseId] = {
+      percent: relevant.length ? round(completed / relevant.length * 100, 0) : 0,
+      completedSessions: completed,
+      totalSessions: relevant.length,
+    };
+  }
+  const chaptersByCourse = new Map();
+  for (const chapter of chapterRows) {
+    if (!chaptersByCourse.has(chapter.course_id)) chaptersByCourse.set(chapter.course_id, []);
+    chaptersByCourse.get(chapter.course_id).push(chapter);
+  }
+  const findChapter = (courseId, value) => (chaptersByCourse.get(courseId) || []).find((chapter) => chapterMatches(value, chapter));
+  const teacherProgressEvents = courseIds.length ? await all(`SELECT user_id, course_id, payload_json, created_at
+    FROM learning_events WHERE tenant_id = ? AND course_id IN (${placeholders(courseIds)}) AND type = 'progress'
+    ORDER BY created_at DESC`, tenantId, ...courseIds) : [];
+  const assignmentRows = courseIds.length ? await all(`SELECT a.id, a.course_id, a.chapter, a.class_id, sub.status,
+      sub.updated_at AS submission_updated_at
+    FROM assignments a
+    LEFT JOIN submissions sub ON sub.assignment_id = a.id AND sub.tenant_id = a.tenant_id AND sub.user_id = ?
+    WHERE a.tenant_id = ? AND a.course_id IN (${placeholders(courseIds)}) AND a.status = 'published'
+      AND (${classIds.length ? 'a.class_id IS NULL OR a.class_id = ANY(?::text[])' : 'a.class_id IS NULL'})
+    ORDER BY a.created_at`, user.id, tenantId, ...courseIds, ...(classIds.length ? [classIds] : [])) : [];
+  const mediaRows = classIds.length && courseIds.length ? await all(`SELECT m.id, m.course_id, m.chapter_id, m.duration_seconds,
+      prog.status AS progress_status, prog.max_position_seconds, prog.duration_seconds AS progress_duration, prog.recorded_at AS progress_recorded_at
+    FROM media_assets m
+    JOIN media_publications mp ON mp.media_id = m.id AND mp.tenant_id = m.tenant_id
+      AND mp.class_id = ANY(?::text[]) AND mp.unpublished_at IS NULL
+    LEFT JOIN LATERAL (
+      SELECT status, max_position_seconds, duration_seconds, recorded_at FROM media_progress_events e
+      WHERE e.tenant_id = m.tenant_id AND e.media_id = m.id AND e.user_id = ?
+      ORDER BY recorded_at DESC LIMIT 1
+    ) prog ON true
+    WHERE m.tenant_id = ? AND m.course_id IN (${placeholders(courseIds)}) AND m.ingest_status = 'ready'`,
+  classIds, user.id, tenantId, ...courseIds) : [];
+  const assignmentByChapter = new Map();
+  for (const row of assignmentRows) {
+    const chapter = findChapter(row.course_id, row.chapter);
+    if (!chapter) continue;
+    const score = row.status === 'reviewed' ? 1 : row.status === 'submitted' ? 0.75 : row.status === 'needs_revision' ? 0.4 : 0;
+    const existing = assignmentByChapter.get(chapter.id) || { score: 0, updatedAt: null };
+    assignmentByChapter.set(chapter.id, {
+      score: Math.max(existing.score, score),
+      updatedAt: [existing.updatedAt, row.submission_updated_at].filter(Boolean).sort().at(-1) || null,
+    });
+  }
+  const mediaByChapter = new Map();
+  const seenMedia = new Set();
+  for (const row of mediaRows) {
+    if (seenMedia.has(row.id) || !row.chapter_id) continue;
+    seenMedia.add(row.id);
+    const duration = Number(row.progress_duration || row.duration_seconds) || 0;
+    const watched = Number(row.max_position_seconds) || 0;
+    const ratio = row.progress_status === 'completed' ? 1 : duration ? Math.min(1, Math.max(0, watched / duration)) : 0;
+    const existing = mediaByChapter.get(row.chapter_id) || { ratios: [], recordedAt: null };
+    existing.ratios.push(ratio);
+    existing.recordedAt = [existing.recordedAt, row.progress_recorded_at].filter(Boolean).sort().at(-1) || null;
+    mediaByChapter.set(row.chapter_id, existing);
+  }
+  const classTaughtByChapter = new Map();
+  for (const event of teacherProgressEvents) {
+    const names = scopeNamesByCourse.get(event.course_id) || [];
+    if (!names.length) continue;
+    const rows = parseJson(event.payload_json, {})?.rows || [];
+    for (const row of rows) {
+      if (!classScopeMatches(row.class, names)) continue;
+      const chapter = findChapter(event.course_id, row.chapter);
+      if (!chapter || classTaughtByChapter.has(chapter.id)) continue;
+      classTaughtByChapter.set(chapter.id, row.status === '已完成' ? 1 : row.status === '下次课' ? 0.5 : row.status === '待补齐' ? 0.25 : 0);
+    }
+  }
+  const chapterPosition = new Map();
+  for (const [, chapters] of chaptersByCourse) {
+    chapters.forEach((chapter, index) => chapterPosition.set(chapter.id, { index, count: chapters.length }));
+  }
   const chapterProgress = {};
   let totalChapters = 0;
-  let completedChapters = 0;
+  let progressTotal = 0;
   for (const chapter of chapterRows) {
-    const keys = [chapter.code, chapter.title, `${chapter.code}${chapter.title}`].map(normalizeChapter).filter(Boolean);
-    const chapterEvents = events.filter((event) => event.course_id === chapter.course_id && keys.includes(normalizeChapter(event.chapter)));
-    const completed = chapterEvents.some((event) => event.type === 'progress' && (parseJson(event.payload_json, {})?.rows || [])
-      .some((row) => row?.status === '已完成' && keys.includes(normalizeChapter(row.chapter))));
-    const status = completed ? 'completed' : (chapterEvents.length ? 'in_progress' : 'not_started');
-    const lastActivityAt = chapterEvents.map((event) => event.created_at).sort().at(-1) || null;
+    const chapterEvents = events.filter((event) => event.course_id === chapter.course_id && chapterMatches(event.chapter, chapter));
+    const explicitCompleted = chapterEvents.some((event) => event.type === 'progress'
+      && (parseJson(event.payload_json, {})?.rows || []).some((row) => row?.status === '已完成' && chapterMatches(row.chapter, chapter)));
+    const preview = chapterEvents.some((event) => event.type === 'preview') ? 1 : 0;
+    const interaction = chapterEvents.some((event) => ['question', 'review', 'debate'].includes(event.type)) ? 1 : 0;
+    const practiceEvent = chapterEvents.some((event) => event.type === 'practice') ? 1 : 0;
+    const assignment = assignmentByChapter.get(chapter.id);
+    const media = mediaByChapter.get(chapter.id);
+    const classTaught = classTaughtByChapter.get(chapter.id);
+    const signals = { preview, practice: Math.max(practiceEvent, assignment?.score || 0), interaction };
+    let weight = 25 + 35 + 20;
+    let score = signals.preview * 25 + signals.practice * 35 + signals.interaction * 20;
+    if (media?.ratios.length) {
+      signals.video = round(media.ratios.reduce((sum, value) => sum + value, 0) / media.ratios.length, 2);
+      weight += 20;
+      score += signals.video * 20;
+    }
+    if (classTaught !== undefined) signals.classTaught = classTaught;
+    const personalProgress = explicitCompleted ? 100 : round(score / weight * 100, 0);
+    const position = chapterPosition.get(chapter.id) || { index: 0, count: 1 };
+    const classRatio = (classTeachingProgress[chapter.course_id]?.percent || 0) / 100;
+    const chapterStart = position.index / position.count;
+    const chapterEnd = (position.index + 1) / position.count;
+    const ratioCoverage = classRatio >= chapterEnd ? 100 : classRatio <= chapterStart ? 0
+      : round((classRatio - chapterStart) / (chapterEnd - chapterStart) * 100, 0);
+    const teacherCoverage = classTaught === undefined ? null : round(classTaught * 100, 0);
+    const classCoverage = teacherCoverage ?? ratioCoverage;
+    const progress = explicitCompleted ? 100 : Math.min(100, Math.max(classCoverage, personalProgress));
+    const status = progress >= 100 ? 'completed' : progress > 0 ? 'in_progress' : 'not_started';
+    const progressSource = teacherCoverage !== null ? 'teacher' : classCoverage > 0 ? 'class' : personalProgress > 0 ? 'personal' : 'none';
+    const lastActivityAt = [
+      ...chapterEvents.map((event) => event.created_at),
+      assignment?.updatedAt,
+      media?.recordedAt,
+    ].filter(Boolean).sort().at(-1) || null;
     (chapterProgress[chapter.course_id] ||= []).push({
-      id: chapter.id, code: chapter.code, title: chapter.title, status,
-      progress: completed ? 100 : 0, eventCount: chapterEvents.length, lastActivityAt,
+      id: chapter.id, code: chapter.code, title: chapter.title, status, progress,
+      classCoverage, personalProgress, progressSource, eventCount: chapterEvents.length, signals, lastActivityAt,
     });
     totalChapters += 1;
-    if (completed) completedChapters += 1;
+    progressTotal += progress;
   }
   const weekAgo = Date.now() - 7 * 86400000;
   const weeklyPreviews = events.filter((event) => event.type === 'preview' && new Date(event.created_at).getTime() >= weekAgo).length;
@@ -310,8 +458,9 @@ async function studentHomePayload(user, tenantId, meta) {
       AND (a.class_id IS NULL OR cm.user_id IS NOT NULL)
     ORDER BY a.due_at LIMIT 5`, user.id, user.id, tenantId, ...courseIds) : [];
   return {
-    progress: totalChapters ? round(completedChapters / totalChapters * 100, 0) : 0,
+    progress: totalChapters ? round(progressTotal / totalChapters, 0) : 0,
     chapterProgress,
+    classTeachingProgress,
     weeklyPreviews,
     questionCount,
     streak,

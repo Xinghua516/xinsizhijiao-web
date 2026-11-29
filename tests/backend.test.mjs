@@ -1253,7 +1253,7 @@ test('学生章节进度只反映真实学习事件和显式完成状态', async
   const prefix = 'QA' + Date.now();
   for (let index = 0; index < 3; index += 1) {
     await run(`INSERT INTO course_chapters(id, tenant_id, course_id, code, title, sort_order, created_by)
-      VALUES (?, 'demo', ?, ?, ?, ?, 'demo-teacher')`, `${prefix}-${index}`, course.id, `${prefix}-${index + 1}`, `测试章节${index + 1}`, index);
+      VALUES (?, 'demo', ?, ?, ?, ?, 'demo-teacher')`, `${prefix}-${index}`, course.id, `${prefix}-${index + 1}`, `测试章节${index + 1}`, 1000 + index);
   }
   const chapters = await all(`SELECT id, code, title FROM course_chapters
     WHERE tenant_id = 'demo' AND course_id = ? AND code LIKE ? ORDER BY sort_order, id`, course.id, `${prefix}-%`);
@@ -1267,14 +1267,41 @@ test('学生章节进度只反映真实学习事件和显式完成状态', async
   const first = rows.find((row) => row.id === chapters[0].id);
   const second = rows.find((row) => row.id === chapters[1].id);
   const third = rows.find((row) => row.id === chapters[2].id);
-  assert.equal(first.status, 'in_progress');
-  assert.equal(first.progress, 0);
+  assert.equal(first.personalProgress, 31);
+  assert.equal(first.progress, Math.max(first.classCoverage, first.personalProgress));
+  assert.equal(first.signals.preview, 1);
   assert.equal(first.eventCount, 1);
   assert.equal(second.status, 'completed');
+  assert.equal(second.personalProgress, 100);
   assert.equal(second.progress, 100);
-  assert.equal(third.status, 'not_started');
-  assert.equal(third.progress, 0);
-  assert.equal(home.progress, Math.round(100 / rows.length));
+  assert.equal(third.personalProgress, 0);
+  assert.equal(third.progress, third.classCoverage);
+  assert.equal(home.progress, Math.round(rows.reduce((sum, row) => sum + row.progress, 0) / rows.length));
+  assert.ok(home.classTeachingProgress[course.id].totalSessions > 0);
+  assert.ok(home.classTeachingProgress[course.id].percent > 0);
+  assert.ok(home.classTeachingProgress[course.id].completedSessions <= home.classTeachingProgress[course.id].totalSessions);
+  const cls = await get(`SELECT c.id, c.name FROM class_members cm JOIN classes c
+    ON c.id = cm.class_id AND c.tenant_id = cm.tenant_id
+    WHERE cm.tenant_id = 'demo' AND cm.user_id = ? AND c.course_id = ? LIMIT 1`, student.id, course.id);
+  const teacher = await demoUser();
+  const classProgressEvent = `qa-class-progress-${Date.now()}`;
+  await run(`INSERT INTO learning_events(id, tenant_id, course_id, user_id, type, chapter, payload_json, created_at)
+    VALUES (?, 'demo', ?, ?, 'progress', '', ?, ?)`, classProgressEvent, course.id, teacher.id,
+  JSON.stringify({ rows: [{ class: cls.name, chapter: chapters[2].title, status: '已完成' }] }), new Date().toISOString());
+  try {
+    const withClass = (await bootstrap(student)).studentHome;
+    const classChapter = withClass.chapterProgress[course.id].find((row) => row.id === chapters[2].id);
+    assert.equal(classChapter.signals.classTaught, 1);
+    assert.equal(classChapter.classCoverage, 100);
+    assert.equal(classChapter.progressSource, 'teacher');
+    assert.equal(classChapter.status, 'completed');
+    assert.equal(classChapter.progress, 100);
+  } finally {
+    await run('DELETE FROM learning_events WHERE id = ? AND tenant_id = ?', classProgressEvent, 'demo');
+    await run('DELETE FROM learning_events WHERE tenant_id = ? AND user_id = ? AND course_id = ? AND chapter = ANY(?::text[])',
+      'demo', student.id, course.id, chapters.map((chapter) => chapter.code));
+    await run('DELETE FROM course_chapters WHERE tenant_id = ? AND id = ANY(?::text[])', 'demo', chapters.map((chapter) => chapter.id));
+  }
 });
 
 test('XLSX 学生名单与签到按实际班级幂等导入', async () => {
