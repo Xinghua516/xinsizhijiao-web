@@ -14,7 +14,7 @@ test('CSP 将对象存储精确 origin 加入连接、图片和媒体来源', ()
   const parsed = directives(contentSecurityPolicy(origin));
   assert.deepEqual(parsed['connect-src'], ["'self'", 'https://*.workbuddy.cn', 'https://*.workbuddy.host', origin]);
   assert.deepEqual(parsed['img-src'], ["'self'", 'data:', 'blob:', origin]);
-  assert.deepEqual(parsed['media-src'], ["'self'", origin]);
+  assert.deepEqual(parsed['media-src'], ["'self'", origin, 'https:']);
   assert.deepEqual(parsed['frame-src'], ["'self'", 'https://sjjx.moocpeople.cn', 'https://app-m8as8gqitm9i.cxiagents.com']);
   assert.ok(!contentSecurityPolicy(origin).includes(`${origin}/`));
   assert.ok(!contentSecurityPolicy(origin).includes('storage.example.edu.cn*'));
@@ -24,7 +24,7 @@ test('CSP 未配置对象存储 endpoint 时不添加额外来源', () => {
   const parsed = directives(contentSecurityPolicy(''));
   assert.deepEqual(parsed['connect-src'], ["'self'", 'https://*.workbuddy.cn', 'https://*.workbuddy.host']);
   assert.deepEqual(parsed['img-src'], ["'self'", 'data:', 'blob:']);
-  assert.deepEqual(parsed['media-src'], ["'self'"]);
+  assert.deepEqual(parsed['media-src'], ["'self'", 'https:']);
 });
 
 test('CSP 保持现有默认策略并拒绝非精确或不安全的 origin', () => {

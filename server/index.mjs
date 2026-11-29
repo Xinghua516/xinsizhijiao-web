@@ -30,7 +30,7 @@ import {
 } from './services/crud.mjs';
 import { runDueNotifications, runDuePreclassDigests } from './services/jobs.mjs';
 import { adminOperations, healthSummary, readinessSummary, recordApiRequest } from './services/ops.mjs';
-import { listCourseChapters, createCourseChapter, createMediaUploadIntent, completeMediaUpload, listCourseMedia, publishMedia, unpublishMedia, playbackMedia, saveMediaProgress, listMediaProgress } from './services/media.mjs';
+import { listCourseChapters, createCourseChapter, createMediaUploadIntent, createMediaLink, completeMediaUpload, listCourseMedia, publishMedia, unpublishMedia, playbackMedia, saveMediaProgress, listMediaProgress } from './services/media.mjs';
 import { getPreclass, configurePreclass, savePreclassResponse, preclassSummary } from './services/preclass.mjs';
 import { sessionLearningStatus } from './services/learning-status.mjs';
 import { listRemedialTasks, completeRemedialTask, reviewRemedialCompletion, bindRemedialResources, getRemedialCompletionFile } from './services/remedial.mjs';
@@ -1080,6 +1080,12 @@ async function handleApi(request, response, url) {
     checkOrigin(request);
     const { user } = await requireUser(request);
     return sendJson(response, 201, await createMediaUploadIntent(user, mediaUploadIntentMatch[1], await readBody(request)));
+  }
+  const mediaLinkMatch = pathname.match(/^\/api\/courses\/([^/]+)\/media\/links$/);
+  if (mediaLinkMatch && method === 'POST') {
+    checkOrigin(request);
+    const { user } = await requireUser(request);
+    return sendJson(response, 201, await createMediaLink(user, mediaLinkMatch[1], await readBody(request)));
   }
   const courseMediaMatch = pathname.match(/^\/api\/courses\/([^/]+)\/media$/);
   if (courseMediaMatch && method === 'GET') {

@@ -42,6 +42,7 @@ const { studentLearningAnalysis } = await import('../server/services/learning-an
 const { chat, generatePaper, reviewSubmission, providerInfo } = await import('../server/services/ai.mjs');
 const { headObject } = await import('../server/services/object-storage.mjs');
 const { examLearningSummary, examResultsCsv, exportExamResultsCsv } = await import('../server/services/exam-scores.mjs');
+const { createMediaLink, listCourseMedia, publishMedia, playbackMedia, saveMediaProgress } = await import('../server/services/media.mjs');
 const { completeRemedialTask, listRemedialTasks, reviewRemedialCompletion, getRemedialCompletionFile } = await import('../server/services/remedial.mjs');
 const { createFieldworkRoute, publishFieldworkRoute, getFieldworkSelection, setFieldworkSelection, playbackFieldworkMap, submitFieldwork, listFieldworkSubmissions, getFieldworkSubmissionFile } = await import('../server/services/fieldwork.mjs');
 const { configurePreclass, preclassSummary, savePreclassResponse } = await import('../server/services/preclass.mjs');
@@ -1367,4 +1368,27 @@ test('XLSX 学生名单与签到按实际班级幂等导入', async () => {
   assert.equal((await get("SELECT COUNT(*)::int AS count FROM classes WHERE code LIKE '%/%'")).count, 0);
   assert.equal((await get("SELECT COUNT(*)::int AS count FROM attendance WHERE tenant_id = 'demo' AND course_id = 'course-101' AND class_name IN ('物联2401班', '物联2402班') AND date = '2026-11-20'")).count, 4);
   assert.equal((await get("SELECT COUNT(*)::int AS count FROM attendance_records WHERE tenant_id = 'demo' AND course_id = 'course-101' AND source_file <> ''")).count, 547);
+});
+
+test('视频导学支持 HTTPS 链接并发布给学生播放', async () => {
+  const teacher = await demoUser();
+  const cls = await get("SELECT id FROM classes WHERE tenant_id = ? AND course_id = 'course-101' ORDER BY id LIMIT 1", teacher.tenantId);
+  const student = await publicUser(await get(`SELECT u.* FROM users u JOIN class_members cm ON cm.user_id = u.id AND cm.class_id = ?
+    WHERE u.tenant_id = ? AND u.account_type = 'student' ORDER BY u.id LIMIT 1`, cls.id, teacher.tenantId));
+  const link = await createMediaLink(teacher, 'course-101', {
+    kind: 'video', url: 'https://cdn.example.edu.cn/demo/lesson.mp4', title: '隔离测试外链视频',
+  });
+  assert.equal(link.sourceType, 'link');
+  const media = (await listCourseMedia(teacher, 'course-101')).items.find((item) => item.id === link.mediaId);
+  assert.equal(media.sourceType, 'link');
+  await publishMedia(teacher, link.mediaId, { classIds: [cls.id] });
+  const playback = await playbackMedia(student, link.mediaId);
+  assert.equal(playback.sourceType, 'link');
+  assert.equal(playback.url, 'https://cdn.example.edu.cn/demo/lesson.mp4');
+  await saveMediaProgress(student, link.mediaId, { positionSeconds: 12, durationSeconds: 120 });
+  const resumed = await playbackMedia(student, link.mediaId);
+  assert.equal(resumed.resumePositionSeconds, 12);
+  await assert.rejects(() => createMediaLink(teacher, 'course-101', {
+    kind: 'video', url: 'http://insecure.example/demo.mp4', title: '坏链接',
+  }), (error) => error.code === 'INVALID_MEDIA_URL');
 });

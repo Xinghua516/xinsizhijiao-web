@@ -1043,3 +1043,9 @@ test('表单选中项文字与文件按钮垂直居中', () => {
   assert.match(workspace, /\.learning-form-grid \.ts-wrapper\.single \.ts-control \.item\{display:flex;align-items:center/);
   assert.match(workspace, /\.learning-form-grid \.file-drop-shell\{padding:0 3px\}/);
 });
+test('教师视频导学支持 HTTPS 链接添加', () => {
+  assert.match(learning, /id="learningMediaSource"/);
+  assert.match(learning, /<option value="link">视频链接<\/option>/);
+  assert.match(learning, /media\/links/);
+  assert.match(learning, /learningCreateMediaLink/);
+});

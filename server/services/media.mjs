@@ -27,6 +27,7 @@ function toMediaDto(row, publications = []) {
     id: row.id,
     title: row.title,
     kind: row.kind,
+    sourceType: row.source_url ? 'link' : 'upload',
     status: row.ingest_status,
     chapterId: row.chapter_id,
     courseSessionId: row.course_session_id,
@@ -43,7 +44,7 @@ function toMediaDto(row, publications = []) {
 
 async function mediaRow(mediaId, tenantId) {
   const row = await get(`SELECT m.*, f.storage_key, f.size AS file_size, f.mime AS file_mime, f.status AS file_status
-    FROM media_assets m JOIN files f ON f.id = m.file_id AND f.tenant_id = m.tenant_id
+    FROM media_assets m LEFT JOIN files f ON f.id = m.file_id AND f.tenant_id = m.tenant_id
     WHERE m.id = ? AND m.tenant_id = ?`, mediaId, tenantId);
   if (!row) throw new HttpError(404, '媒体不存在', 'MEDIA_NOT_FOUND');
   return row;
@@ -137,9 +138,43 @@ export async function createMediaUploadIntent(user, courseId, payload) {
   };
 }
 
+function normalizeMediaLink(value) {
+  const raw = String(value || '').trim();
+  if (!raw || raw.length > 2048) throw new HttpError(422, '视频链接长度必须在 1 到 2048 个字符之间', 'INVALID_MEDIA_URL');
+  let parsed;
+  try { parsed = new URL(raw); } catch { throw new HttpError(422, '视频链接格式无效', 'INVALID_MEDIA_URL'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    throw new HttpError(422, '视频链接必须是无需凭据的 HTTPS 地址', 'INVALID_MEDIA_URL');
+  }
+  return parsed.toString();
+}
+
+export async function createMediaLink(user, courseId, payload = {}) {
+  await assertTeacherCourse(user, courseId);
+  const kind = normalizeKind(payload.kind || 'video');
+  if (kind !== 'video') throw new HttpError(422, '仅课程视频支持链接方式', 'INVALID_MEDIA_KIND');
+  const sourceUrl = normalizeMediaLink(payload.url);
+  let chapterId = payload.chapterId ? cleanText(payload.chapterId, 160, 'chapterId', { required: true }) : null;
+  if (chapterId && !await get(`SELECT id FROM course_chapters WHERE id = ? AND tenant_id = ? AND course_id = ? AND status = 'active'`, chapterId, user.tenantId, courseId)) {
+    throw new HttpError(422, '章节不属于该课程或已归档', 'CHAPTER_SCOPE_MISMATCH');
+  }
+  const courseSessionId = payload.courseSessionId ? cleanText(payload.courseSessionId, 160, 'courseSessionId', { required: true }) : null;
+  if (courseSessionId) await courseSession(user, courseId, courseSessionId);
+  const title = cleanText(payload.title || new URL(sourceUrl).hostname, 240, '标题', { required: true });
+  const id = newId();
+  await transaction(async () => {
+    await run(`INSERT INTO media_assets(id, tenant_id, course_id, chapter_id, course_session_id, file_id, source_url, kind, title, ingest_status, created_by)
+      VALUES (?, ?, ?, ?, ?, NULL, ?, 'video', ?, 'ready', ?)`,
+    id, user.tenantId, courseId, chapterId, courseSessionId, sourceUrl, title, user.id);
+    await auditBusiness(user, 'create_media_link', 'media_assets', id, { courseId, kind: 'video', sourceUrl });
+  });
+  return { mediaId: id, status: 'ready', sourceType: 'link' };
+}
+
 export async function completeMediaUpload(user, mediaId, payload = {}) {
   const media = await mediaRow(mediaId, user.tenantId);
   await assertTeacherCourse(user, media.course_id);
+  if (!media.file_id) throw new HttpError(409, '外链视频无需完成上传', 'LINK_MEDIA_NO_UPLOAD');
   if (media.ingest_status === 'ready') return { mediaId, status: 'ready' };
   if (media.ingest_status === 'failed' || media.file_status !== 'pending') throw new HttpError(409, '上传意图已失效', 'UPLOAD_INTENT_CLOSED');
   if (media.upload_expires_at && new Date(media.upload_expires_at).getTime() < Date.now()) throw new HttpError(410, '上传授权已过期', 'UPLOAD_INTENT_EXPIRED');
@@ -236,12 +271,23 @@ export async function unpublishMedia(user, mediaId) {
 export async function playbackMedia(user, mediaId) {
   const media = await mediaRow(mediaId, user.tenantId);
   await assertCanReadMedia(user, media);
-  if (media.ingest_status !== 'ready' || media.file_status !== 'ready') throw new HttpError(409, '媒体尚未就绪', 'MEDIA_NOT_READY');
+  if (media.ingest_status !== 'ready') throw new HttpError(409, '媒体尚未就绪', 'MEDIA_NOT_READY');
+  const progress = await get('SELECT * FROM media_progress WHERE tenant_id = ? AND media_id = ? AND user_id = ?', user.tenantId, mediaId, user.id);
+  if (media.source_url) {
+    return {
+      url: media.source_url,
+      sourceType: 'link',
+      expiresAt: null,
+      resumePositionSeconds: progress?.position_seconds || 0,
+      durationSeconds: progress?.duration_seconds || media.duration_seconds || null,
+    };
+  }
+  if (media.file_status !== 'ready') throw new HttpError(409, '媒体尚未就绪', 'MEDIA_NOT_READY');
   const playbackUrl = createPlaybackUrl(media.storage_key);
   if (!playbackUrl) throw new HttpError(503, '对象存储未配置', 'MEDIA_STORAGE_NOT_CONFIGURED');
-  const progress = await get('SELECT * FROM media_progress WHERE tenant_id = ? AND media_id = ? AND user_id = ?', user.tenantId, mediaId, user.id);
   return {
     url: playbackUrl,
+    sourceType: 'upload',
     expiresAt: new Date(Date.now() + Math.min(900, Math.max(30, Number(config.objectStoragePlaybackTtlSeconds) || 300)) * 1000).toISOString(),
     resumePositionSeconds: progress?.position_seconds || 0,
     durationSeconds: progress?.duration_seconds || media.duration_seconds || null,
