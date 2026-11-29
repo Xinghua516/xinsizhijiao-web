@@ -364,8 +364,11 @@ async function handleNotificationStream(request, response, url) {
 }
 
 async function serveStatic(request, response) {
+  let staticUrl;
+  try { staticUrl = new URL(request.url, 'http://localhost'); }
+  catch { response.writeHead(400); response.end('Bad Request'); return; }
   let pathname;
-  try { pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
+  try { pathname = decodeURIComponent(staticUrl.pathname); }
   catch { response.writeHead(400); response.end('Bad Request'); return; }
   if (pathname === '/') pathname = '/index.html';
   const relative = pathname.replace(/^\/+/, '');
@@ -380,10 +383,16 @@ async function serveStatic(request, response) {
   }
   if (!fs.existsSync(file)) { response.writeHead(404); response.end('Not Found'); return; }
   const type = mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  const isDocument = path.basename(file) === 'index.html';
+  const versioned = staticUrl.searchParams.has('v');
+  const cacheControl = !isProduction
+    ? 'no-store'
+    : isDocument ? 'no-cache, no-store, must-revalidate'
+      : versioned ? 'public, max-age=31536000, immutable' : 'no-cache, must-revalidate';
   response.writeHead(200, {
     'Content-Type': type,
     'Content-Length': fs.statSync(file).size,
-    'Cache-Control': isProduction ? 'public, max-age=3600' : 'no-store',
+    'Cache-Control': cacheControl,
     'X-Content-Type-Options': 'nosniff',
   });
   fs.createReadStream(file).pipe(response);

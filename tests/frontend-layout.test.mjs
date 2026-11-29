@@ -765,6 +765,16 @@ test('学生报告提交状态使用可复用状态组件', () => {
   assert.doesNotMatch(studentSource, /\$\{esc\(task\.status\)\}/);
 });
 
+test('生产静态资源带版本号且 HTML 不缓存', () => {
+  const buildSource = readFileSync(new URL('../scripts/build.mjs', import.meta.url), 'utf8');
+  const serverSource = readFileSync(new URL('../server/index.mjs', import.meta.url), 'utf8');
+  assert.match(buildSource, /createHash\('sha256'\)/);
+  assert.match(buildSource, /\?v=\$\{version\}/);
+  assert.match(serverSource, /isDocument \? 'no-cache, no-store, must-revalidate'/);
+  assert.match(serverSource, /versioned \? 'public, max-age=31536000, immutable'/);
+  assert.match(html, /assets\/app\.status\.js/);
+});
+
 test('状态码统一使用共享中文标签，未知英文码不回退为英文', () => {
   const statusSource = readFileSync(new URL('../public/assets/app.status.js', import.meta.url), 'utf8');
   const sandbox = { esc: (value) => String(value ?? '') };
