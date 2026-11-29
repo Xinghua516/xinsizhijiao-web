@@ -753,12 +753,13 @@ body.auth-mode #authRoot{display:block;padding:0}
 
 /* Voice recorder composer: fluid height, clean toolbar, no nested notice box */
 .voice-record-panel .panel-body{gap:12px}
-.voice-composer{flex:1 1 auto;min-block-size:0;display:flex;flex-direction:column;gap:12px;padding:0;border:0;border-radius:0;background:transparent}
+.voice-composer{flex:1 0 auto;display:flex;flex-direction:column;gap:12px;padding:0;border:0;border-radius:0;background:transparent}
 .voice-composer textarea{flex:1 1 auto;min-block-size:clamp(8rem,18cqi,12rem);resize:vertical;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;padding:12px 14px;font-size:14px;line-height:1.7;color:var(--ink)}
 .voice-composer textarea:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft);outline:none}
 .voice-composer-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .voice-composer-toolbar .spacer{flex:1 1 auto}
 .voice-status{flex:0 0 auto;font-size:12px;line-height:1.55;color:var(--ink-3)}
+.voice-record-panel #progressParseBody,.voice-history{flex:0 0 auto}
 .voice-history{margin-block-start:4px}
 .student-report-analysis{border-bottom:1px solid var(--line)}
 .student-report-analysis:last-child{border-bottom:0}

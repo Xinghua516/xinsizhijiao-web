@@ -37,6 +37,11 @@ function clean(value, maxLength) {
   return String(value ?? '').replace(/\u0000/g, '').trim().slice(0, maxLength);
 }
 
+function normalizeHref(value) {
+  const href = clean(value, 1000);
+  return href.startsWith('/#/') ? href.slice(1) : href;
+}
+
 export function subscribeNotifications(tenantId, userId, listener) {
   if (typeof listener !== 'function') throw new TypeError('通知订阅器必须是函数');
   const name = channel(tenantId, userId);
@@ -151,7 +156,7 @@ export async function notify({
   const values = [
     newId(), String(tenantId), String(userId), normalizedTitle, clean(detail, 4000),
     clean(eventType, 120) || 'general', courseId ? String(courseId) : null,
-    clean(entityType, 120), clean(entityId, 180), clean(href, 1000), dedupe || null,
+    clean(entityType, 120), clean(entityId, 180), normalizeHref(href), dedupe || null,
   ];
   const inserted = await get(`INSERT INTO notifications(
       id, tenant_id, user_id, title, detail, event_type, course_id, entity_type, entity_id, href, dedupe_key

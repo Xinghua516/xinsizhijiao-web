@@ -298,9 +298,17 @@ PAGES_S['s-home']=function(){
       <button onclick="navigateTo('s-progress')"><span class="action-icon">${ico('book')}</span><span><b>课程知识图谱</b><small>查看章节与知识点</small></span><span class="action-arrow">→</span></button>
       <button onclick="navigateTo('s-learning')"><span class="action-icon">${ico('calendar')}</span><span><b>视频与研学</b><small>观看课程、完成研学</small></span><span class="action-arrow">→</span></button>
       <button onclick="navigateTo('s-review')"><span class="action-icon">${ico('quiz')}</span><span><b>复习与考试</b><small>查看复习材料与成绩</small></span><span class="action-arrow">→</span></button>
+      <button onclick="openStudentDebate()"><span class="action-icon">${ico('flow')}</span><span><b>思政智辩</b><small>选择辩题并开始反驳式问答</small></span><span class="action-arrow">→</span></button>
     </div></section>
   </div>`;
 };
+function openStudentDebate(){
+  navigateTo('s-practice');
+  setTimeout(()=>{
+    document.querySelector('#debateBody')?.closest('.panel')?.scrollIntoView({behavior:'smooth',block:'center'});
+    $('#debateInput')?.focus();
+  },120);
+}
 function studentAttendanceHistoryPanel(){
   const rows=(state.data.attendanceHistory||[]).slice(0,8);
   if(!rows.length)return '';
@@ -505,7 +513,7 @@ ${head('复习与考试','',`
   <button class="btn btn-primary" onclick="genStudentReview()">${ico('calendar')}生成复习计划</button>`)}
 <div id="reviewPlanDisclosure" class="inline-disclosure" hidden aria-live="polite"><div class="inline-disclosure-body"></div></div>
 <div class="notice">${ico('bell','ni')}<div><div class="notice-t">考试安排</div><div class="notice-d">${exams.length?exams.map(item=>`${item.name?esc(item.name)+'：':''}${esc(item.examLabel||'待安排')}`).join('；'):'暂无考试安排'}</div></div></div>
-<section class="panel" id="studentReviewPlanPanel"><div class="panel-head"><div><div class="panel-title"><span class="dot"></span>结课复习计划</div><div class="small muted">教师端 AI 生成并推送到本班的复习安排</div></div></div><div class="panel-body" id="studentReviewPlans"><div class="small muted">正在加载结课复习计划…</div></div></section>
+<section class="panel" id="studentReviewPlanPanel"><div class="panel-head"><div><div class="panel-title"><span class="dot"></span>结课复习计划</div><div class="small muted">教师端 AI 生成并推送到本班的复习安排</div></div><button class="btn btn-sm btn-ghost" onclick="loadStudentReviewPlans()">刷新</button></div><div class="panel-body" id="studentReviewPlans"><div class="small muted">正在加载结课复习计划…</div></div></section>
 <div class="grid-7-5">
   <div class="panel"><div class="tabs">
     <button class="tab active" data-tab="rv1">学习参与概况</button>
@@ -535,8 +543,14 @@ async function loadStudentReviewPlans(){
   try{
     const data=await api(`/api/courses/${encodeURIComponent(course.id)}/review-plans`);
     if(!$('#studentReviewPlans')||String(currentCourse()?.id||'')!==String(course.id))return;
-    const items=Array.isArray(data.items)?data.items:[];
-    box.innerHTML=items.length?items.map(plan=>`<details class="review-plan-card"><summary class="review-plan-card-head"><div><b>${esc(plan.classNames||'本班复习计划')}</b><span class="sub">结课 ${esc(String(plan.endedAt||'').slice(0,10))}</span><span class="tag gray">AI生成</span></div></summary><div class="review-plan">${esc(plan.content||'').split(/\r?\n/).filter(line=>line.trim()).map(line=>`<div class="rp-line">${line}</div>`).join('')}</div></details>`).join(''):'<div class="small muted">暂无已结课复习计划。班级结课后，教师端生成的复习计划会显示在这里。</div>';
+    const items=Array.isArray(data.items)?data.items:[],myClasses=Array.isArray(data.myClasses)?data.myClasses:[];
+    const pending=myClasses.filter(item=>!item.completed);
+    const emptyText=!myClasses.length
+      ?'你尚未加入本课程的班级，暂不能接收复习计划。'
+      :pending.length
+        ?`${pending.map(item=>esc(item.name)).join('、')} 尚未结课，教师端会在结课后生成并推送复习计划。`
+        :'本班已经结课，复习计划正在生成或推送中，请稍后点击刷新。';
+    box.innerHTML=items.length?items.map(plan=>`<details class="review-plan-card"><summary class="review-plan-card-head"><div><b>${esc(plan.classNames||'本班复习计划')}</b><span class="sub">结课 ${esc(String(plan.endedAt||'').slice(0,10))}</span><span class="tag gray">AI生成</span></div><span class="tag green">已推送 ${Number(plan.recipientCount)||0} 人</span></summary><div class="review-plan">${esc(plan.content||'').split(/\r?\n/).filter(line=>line.trim()).map(line=>`<div class="rp-line">${line}</div>`).join('')}</div></details>`).join(''):`<div class="small muted">${emptyText}</div>`;
   }catch(error){
     if($('#studentReviewPlans'))box.innerHTML=`<div class="auth-error" role="alert">复习计划读取失败：${esc(error.message||'请稍后重试')}</div>`;
   }

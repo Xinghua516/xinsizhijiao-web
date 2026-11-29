@@ -80,7 +80,7 @@ async function notifyScopeStudents(user, course, scope, planId, content) {
       courseId: course.id,
       entityType: 'course_review_plan',
       entityId: planId,
-      href: '/#/s-review',
+      href: `#/s-review?course=${encodeURIComponent(course.id)}`,
       dedupeKey: `course-review-plan:${planId}`,
     });
   }
@@ -168,12 +168,24 @@ export async function listCourseReviewPlans(user, courseId) {
   const rows = await all(`SELECT * FROM course_review_plans WHERE tenant_id = ? AND course_id = ? ORDER BY ended_at DESC`,
     user.tenantId, courseId);
   if (user.accountType !== 'student') return { items: rows.map(mapPlan) };
-  const classIds = new Set((await all(`SELECT cm.class_id
+  const classRows = await all(`SELECT c.id, c.name
     FROM class_members cm JOIN classes c ON c.id = cm.class_id AND c.tenant_id = cm.tenant_id
-    WHERE cm.tenant_id = ? AND cm.user_id = ? AND c.course_id = ?`, user.tenantId, user.id, courseId))
-    .map((row) => String(row.class_id)));
+    WHERE cm.tenant_id = ? AND cm.user_id = ? AND c.course_id = ? ORDER BY c.code, c.id`,
+  user.tenantId, user.id, courseId);
+  const classIds = new Set(classRows.map((row) => String(row.id)));
+  const { scopes } = await courseScopes(user, courseId);
+  const scopeByClass = new Map();
+  for (const scope of scopes) {
+    for (const id of scope.classIds) scopeByClass.set(String(id), scope);
+  }
+  const myClasses = classRows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    completed: Boolean(scopeByClass.get(String(row.id))?.completed),
+  }));
   return {
     items: rows.map(mapPlan).filter((plan) => plan.classIds.some((id) => classIds.has(String(id)))),
+    myClasses,
   };
 }
 

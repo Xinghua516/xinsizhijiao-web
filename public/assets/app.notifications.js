@@ -150,8 +150,9 @@ const NotificationStream=(()=>{
     const item=(state.data.notifications||[]).find(row=>String(row.id)===String(id));
     if(!item)return;
     if(!item.read_at)await readNotification(id,false);
-    const href=String(item.href||'');
-    if(!href.startsWith('#/'))return;
+    const rawHref=String(item.href||'');
+    const href=rawHref.startsWith('/#/')?rawHref.slice(1):rawHref;
+    if(!href.startsWith('#/'))return toast('该通知没有可打开的平台页面');
     const target=new URL(href,location.href);
     const [hashPath,hashQuery='']=target.hash.slice(2).split('?');
     const page=hashPath;

@@ -680,7 +680,7 @@ PAGES_T['t-calendar']=function(){
   const thisWeek=week===currentTeachingWeek();
   const examSummary=sched.slice(0,4).map(item=>`${esc(item.name)}：${esc(item.examLabel||'待安排')}`).join('；');
   return `
-${head('课表与安排')}
+${head('课表与安排','',`<button class="btn btn-ghost" onclick="goVoiceRecord()">${ico('mic')}语音记录进度</button>`)}
 <div class="calendar-stack">
 <div class="panel"><div class="panel-head"><div class="panel-title"><span class="dot"></span>${thisWeek?'本周课表':`第 ${week} 周课表`}</div>
   ${hasAnchor?`<div class="calendar-week-nav" role="group" aria-label="切换教学周">

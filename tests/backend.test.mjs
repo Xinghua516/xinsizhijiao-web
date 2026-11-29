@@ -15,6 +15,7 @@ const setup = new pg.Client(config.databaseUrl ? { connectionString: config.data
 await setup.connect();
 await setup.query('CREATE SCHEMA ' + schema);
 config.dbSchema = schema;
+if (!config.dbSchema.startsWith('xszj_test_')) throw new Error('测试必须使用隔离 schema，禁止写入业务库');
 config.nodeEnv = 'test';
 config.uploadDir = path.join(tempDir, 'uploads');
 config.aiProvider = 'demo';
@@ -23,7 +24,8 @@ process.env.AI_PROVIDER = 'demo';
 process.env.SESSION_SECRET = 'test-secret';
 process.env.NODE_ENV = 'test';
 
-const { closeDb, all, get, run, transaction } = await import('../server/db.mjs');
+const { closeDb, all, get, run, transaction, migrate } = await import('../server/db.mjs');
+await migrate();
 const { seedDatabase, databaseSummary, ensureDatabase, bootstrapProductionAdmin } = await import('../server/seed.mjs');
 const { demoUser, hashPassword, verifyPassword, loginUser, createSession, sessionUser, publicUser, requestTeacherRole, activateStudentAccount, requestPasswordReset, resetPassword } = await import('../server/auth.mjs');
 const { adminCreateRow, adminCreateUser, adminDeleteRow, adminExecuteSql, adminTableRows, adminTables, adminUpdateRow, adminUpdateUser, adminUsers, adminResetPassword, createStudentActivation, adminOverview, adminPlatformSettings, adminUpdatePlatformSettings, adminColleges, adminCreateCollege, adminUpdateCollege, adminDeleteCollege, adminOnlineUsers, adminDeleteUser } = await import('../server/services/admin.mjs');
@@ -35,6 +37,7 @@ const { createFile, deleteFile, filePath, getFile, listFiles } = await import('.
 const { runDueNotifications } = await import('../server/services/jobs.mjs');
 const { isoDateInZone } = await import('../server/services/learning-common.mjs');
 const { listCourseReviewPlans } = await import('../server/services/course-review.mjs');
+const { notify } = await import('../server/services/notifications.mjs');
 const { studentLearningAnalysis } = await import('../server/services/learning-analysis.mjs');
 const { chat, generatePaper, reviewSubmission, providerInfo } = await import('../server/services/ai.mjs');
 const { headObject } = await import('../server/services/object-storage.mjs');
@@ -993,6 +996,7 @@ test('AI 聊天拒绝写入他人会话', async () => {
 
 test('结课复习计划只返回学生本人班级的计划', async () => {
   const teacher = await demoUser();
+  await run("DELETE FROM course_review_plans WHERE tenant_id = 'demo' AND course_id = 'course-101'");
   const networkStudentRow = await get(`SELECT u.* FROM users u JOIN class_members cm ON cm.user_id = u.id
     JOIN classes c ON c.id = cm.class_id WHERE c.code = '网络2401' AND u.tenant_id = 'demo' LIMIT 1`);
   const otherStudentRow = await get(`SELECT u.* FROM users u JOIN class_members cm ON cm.user_id = u.id
@@ -1003,11 +1007,31 @@ test('结课复习计划只返回学生本人班级的计划', async () => {
   try {
     const networkStudent = await publicUser(networkStudentRow);
     const otherStudent = await publicUser(otherStudentRow);
-    assert.deepEqual((await listCourseReviewPlans(networkStudent, 'course-101')).items.map((item) => item.id), ['review-plan-test']);
-    assert.deepEqual((await listCourseReviewPlans(otherStudent, 'course-101')).items, []);
+    const networkView = await listCourseReviewPlans(networkStudent, 'course-101');
+    const otherView = await listCourseReviewPlans(otherStudent, 'course-101');
+    assert.deepEqual(networkView.items.map((item) => item.id), ['review-plan-test']);
+    assert.ok(networkView.myClasses.some((item) => item.name === '网络2401班' && item.completed));
+    assert.deepEqual(otherView.items, []);
+    assert.ok(otherView.myClasses.some((item) => item.name === '数控2671班' && !item.completed));
     assert.deepEqual((await listCourseReviewPlans(teacher, 'course-101')).items.map((item) => item.id), ['review-plan-test']);
   } finally {
     await run("DELETE FROM course_review_plans WHERE id = 'review-plan-test' AND tenant_id = 'demo'");
+  }
+});
+
+test('通知链接统一为应用内哈希路由', async () => {
+  const dedupeKey = `notification-href-test-${randomUUID()}`;
+  try {
+    const result = await notify({
+      tenantId: 'demo', userId: 'demo-student', title: '复习计划已发布', eventType: 'review_plan',
+      courseId: 'course-101', href: '/#/s-review?course=course-101', dedupeKey,
+    });
+    assert.equal(result.notification.href, '#/s-review?course=course-101');
+    const stored = await get('SELECT href FROM notifications WHERE tenant_id = ? AND user_id = ? AND dedupe_key = ?',
+      'demo', 'demo-student', dedupeKey);
+    assert.equal(stored.href, '#/s-review?course=course-101');
+  } finally {
+    await run('DELETE FROM notifications WHERE tenant_id = ? AND dedupe_key = ?', 'demo', dedupeKey);
   }
 });
 

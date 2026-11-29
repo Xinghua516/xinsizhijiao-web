@@ -285,6 +285,8 @@ test('全站下拉、移动操作收纳与组件权重修正', () => {
   assert.match(workspace, /\.card-actions \.btn-sm,\.card-menu>summary\{[^}]*min-block-size:36px;[^}]*border-radius:var\(--control-radius\)/);
   assert.match(workspace, /\.card-menu>summary\{[^}]*list-style:none/);
   assert.match(workspace, /\.voice-status\{flex:0 0 auto/);
+  assert.match(workspace, /\.voice-composer\{flex:1 0 auto/);
+  assert.match(workspace, /\.voice-record-panel #progressParseBody,\.voice-history\{flex:0 0 auto\}/);
   assert.match(workspace, /\.work-crumb\{[^}]*align-items:baseline/);
   assert.doesNotMatch(workspace, /\.sidebar\{inset-block-start:0;block-size:100dvh/);
   assert.ok(teacher.includes('class="voice-composer"'));
@@ -672,9 +674,15 @@ test('学习页、研学地图、考勤日历与学情图表完成交互改造',
   assert.ok(teacher.includes('AI生成</span>'));
   assert.match(workspace, /\.review-plan-card>summary\{[^}]*cursor:pointer/);
   const studentSource = readFileSync(new URL('../public/assets/app.student.js', import.meta.url), 'utf8');
+  const notificationSource = readFileSync(new URL('../public/assets/app.notifications.js', import.meta.url), 'utf8');
   assert.ok(studentSource.includes("AFTER['s-review']=()=>{void loadStudentReviewPlans();};"));
   assert.ok(studentSource.includes('/review-plans`'));
   assert.ok(studentSource.includes('结课复习计划'));
+  assert.ok(studentSource.includes('myClasses'));
+  assert.ok(studentSource.includes('尚未结课'));
+  assert.ok(studentSource.includes('openStudentDebate'));
+  assert.ok(notificationSource.includes("rawHref.startsWith('/#/')?rawHref.slice(1):rawHref"));
+  assert.ok(teacher.includes('语音记录进度'));
   assert.ok(teacher.includes('const completed=sessions.filter(session=>Date.parse(session.ends_at)<=nowValue)'));
   assert.ok(teacher.includes("xAxis:{type:'category',data:rows.map(row=>row.name)"));
   assert.ok(teacher.includes("yAxis:{type:'value',min:0,max:100,interval:25"));
