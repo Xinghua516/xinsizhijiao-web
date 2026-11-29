@@ -472,19 +472,77 @@ function progressStatusBadge(status){
   const tones={'已完成':'green','下次课':'gold','待补齐':'red'};
   return `<span class="tag ${tones[status]||'gray'}">${esc(statusLabel(status,{fallback:'待补齐'}))}</span>`;
 }
+function progressHistoryItems(log){
+  if(!log)return [];
+  try{const parsed=JSON.parse(log.content);return (Array.isArray(parsed)?parsed:(parsed?.rows||[])).filter(item=>item&&typeof item==='object');}
+  catch{return [];}
+}
 function renderProgressHistory(){
   const box=$('#progressHistory');if(!box)return;
-  const logs=(state.data.chat_logs||[]).filter(l=>l&&l.kind==='progress');
+  const courseId=currentCourse()?.id||'';
+  const logs=(state.data.chat_logs||[]).filter(l=>l&&l.kind==='progress'&&(!courseId||!l.course_id||String(l.course_id)===String(courseId)));
   if(!logs.length){box.innerHTML='<div class="small muted mt16">暂无历史进度记录。</div>';return;}
   box.innerHTML=`<div class="small bold mt16">历史进度记录</div>`+logs.map(l=>{
-    let items=[];try{const parsed=JSON.parse(l.content);items=Array.isArray(parsed)?parsed:(parsed.rows||[]);}catch(e){}
+    const items=progressHistoryItems(l);
     const dt=l.created_at?String(l.created_at).replace('T',' ').slice(0,16):'';
     const rows=items.length?`<div class="progress-history-items">${items.map(x=>`<div class="progress-history-item"><span class="progress-history-class">${esc(x.class||'未标注班级')}</span><span class="progress-history-chapter">${esc(x.chapter||'未标注章节')}</span>${progressStatusBadge(x.status)}</div>`).join('')}</div>`:'<span class="small muted">无有效进度内容</span>';
-    return `<div class="list-row"><span class="lr-mark"></span><div class="lr-main">
+    return `<div class="list-row clickable progress-history-row" role="button" tabindex="0" onclick="openProgressHistoryItem('${esc(l.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProgressHistoryItem('${esc(l.id)}')}"><span class="lr-mark"></span><div class="lr-main">
       <div class="lr-title">${items.length} 条进度更新${dt?' · '+esc(dt):''}</div>
       <div class="lr-sub">${rows}</div>
-    </div></div>`;
+    </div><div class="lr-act"><span class="small muted">查看 / 编辑</span></div></div>`;
   }).join('');
+}
+function progressHistoryStatusOptions(current){
+  const options=['已完成','下次课','待补齐'].filter((value,index,list)=>list.indexOf(value)===index);
+  if(current&&!options.includes(current))options.unshift(current);
+  return options.map(value=>`<option value="${esc(value)}" ${value===current?'selected':''}>${esc(statusLabel(value,{fallback:value}))}</option>`).join('');
+}
+function progressHistoryEditRow(row={}){
+  return `<div class="progress-edit-row" data-progress-row>
+    <label>班级<input data-progress-class maxlength="120" value="${esc(row.class||'')}" placeholder="如：物联2401班"></label>
+    <label>章节<input data-progress-chapter maxlength="240" value="${esc(row.chapter||'')}" placeholder="如：第四章 坚持以人民为中心"></label>
+    <label>状态<select data-progress-status>${progressHistoryStatusOptions(row.status||'已完成')}</select></label>
+    <button type="button" class="btn btn-ghost btn-sm" onclick="removeProgressHistoryRow(this)">移除</button>
+  </div>`;
+}
+function addProgressHistoryRow(){
+  const root=$('#progressHistoryEditRows');if(!root)return;
+  root.insertAdjacentHTML('beforeend',progressHistoryEditRow());
+  root.lastElementChild?.querySelector('[data-progress-class]')?.focus();
+}
+function removeProgressHistoryRow(button){
+  button?.closest('[data-progress-row]')?.remove();
+}
+function openProgressHistoryItem(id){
+  const log=(state.data.chat_logs||[]).find(item=>String(item.id)===String(id)&&item.kind==='progress');
+  if(!log)return toast('进度记录不存在，请刷新后重试');
+  const items=progressHistoryItems(log);
+  openModal('进度记录 · 查看与编辑',`<div class="small muted mb12">${log.created_at?esc(formatDateTime(log.created_at)):'记录时间未知'} · 共 ${items.length} 条</div><div id="progressHistoryEditRows" class="progress-edit-list">${items.map(item=>progressHistoryEditRow(item)).join('')}</div><button type="button" class="btn btn-ghost btn-sm mt8" onclick="addProgressHistoryRow()">${ico('plus')}添加一条进度</button>`,
+    `<button type="button" class="btn btn-danger" onclick="deleteProgressHistoryItem('${esc(log.id)}')">删除整条记录</button><button type="button" class="btn btn-ghost" onclick="closeModal()">取消</button><button type="button" class="btn btn-primary" onclick="saveProgressHistoryItem('${esc(log.id)}')">保存修改</button>`,{size:'lg'});
+}
+function collectProgressHistoryRows(){
+  return $$('#progressHistoryEditRows [data-progress-row]').map(row=>({
+    class:(row.querySelector('[data-progress-class]')?.value||'').trim(),
+    chapter:(row.querySelector('[data-progress-chapter]')?.value||'').trim(),
+    status:row.querySelector('[data-progress-status]')?.value||'待补齐',
+  })).filter(row=>row.class||row.chapter||row.status);
+}
+async function saveProgressHistoryItem(id){
+  const rows=collectProgressHistoryRows();
+  if(!rows.length)return toast('请至少保留一条进度记录');
+  const invalid=rows.find(row=>!row.class||!row.chapter);
+  if(invalid)return toast('班级和章节都必须填写');
+  try{
+    await DB.update('learning_events',id,{payload:rows});
+    closeModal();state.data=await DB.loadAll();render();toast('进度记录已更新');
+  }catch(error){toast('保存失败：'+(error.message||'请重试'));}
+}
+async function deleteProgressHistoryItem(id){
+  if(!await appConfirm({title:'删除进度记录',message:'删除后，学生端对应的章节进度也会随之更新。确定删除整条记录吗？',confirmText:'删除记录',danger:true}))return;
+  try{
+    await DB.remove('learning_events',id);
+    closeModal();state.data=await DB.loadAll();render();toast('进度记录已删除');
+  }catch(error){toast('删除失败：'+(error.message||'请重试'));}
 }
 
 

@@ -63,9 +63,9 @@ async function chatLogs(userId) {
   const messages = (await all(`SELECT m.id, m.session_id, m.role, m.content, m.sources_json, m.thinking, m.created_at, s.kind FROM chat_messages m
     JOIN chat_sessions s ON s.id = m.session_id WHERE s.user_id = ? ORDER BY m.created_at DESC LIMIT 200`, userId))
     .map((row) => ({ id: row.id, session_id: row.session_id, kind: row.kind, role: row.role, content: row.content, thinking: row.thinking || '', sources: parseJson(row.sources_json, []), created_at: row.created_at }));
-  const progress = (await all(`SELECT id, payload_json, created_at FROM learning_events
+  const progress = (await all(`SELECT id, course_id, payload_json, created_at FROM learning_events
     WHERE user_id = ? AND type = 'progress' ORDER BY created_at DESC LIMIT 50`, userId))
-    .map((row) => ({ id: row.id, kind: 'progress', role: 'teacher', content: row.payload_json, created_at: row.created_at }));
+    .map((row) => ({ id: row.id, course_id: row.course_id, kind: 'progress', role: 'teacher', content: row.payload_json, created_at: row.created_at }));
   return [...messages, ...progress].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 200);
 }
 

@@ -32,7 +32,7 @@ const { adminCreateRow, adminCreateUser, adminDeleteRow, adminExecuteSql, adminT
 const { bootstrap, knowledgeSearch, metaForTenant, news } = await import('../server/services/platform.mjs');
 const { storeNews } = await import('../scripts/news/fetch.mjs');
 const { createNote, getNote, updateNote, knowledgeGraph, createKnowledgeDocument, attachNoteSource, listKnowledgeDocuments, listNoteRevisions, restoreNoteRevision } = await import('../server/services/knowledge.mjs');
-const { addChatMessage, assertChatSession, assertDebateRoundLimit, calendarEvents, chatHistory, createAnswer, createChatSession, createRow, finalizeSubmission, listAnswers, listSubmissionRevisions, listSessionAttendance, saveAttendance, saveSessionAttendance, submitAssignment } = await import('../server/services/crud.mjs');
+const { addChatMessage, assertChatSession, assertDebateRoundLimit, calendarEvents, chatHistory, createAnswer, createChatSession, createRow, deleteRow, finalizeSubmission, listAnswers, listSubmissionRevisions, listSessionAttendance, saveAttendance, saveSessionAttendance, submitAssignment, updateRow } = await import('../server/services/crud.mjs');
 const { createFile, deleteFile, filePath, getFile, listFiles } = await import('../server/services/files.mjs');
 const { runDueNotifications } = await import('../server/services/jobs.mjs');
 const { isoDateInZone } = await import('../server/services/learning-common.mjs');
@@ -1301,6 +1301,37 @@ test('学生章节进度只反映真实学习事件和显式完成状态', async
     await run('DELETE FROM learning_events WHERE tenant_id = ? AND user_id = ? AND course_id = ? AND chapter = ANY(?::text[])',
       'demo', student.id, course.id, chapters.map((chapter) => chapter.code));
     await run('DELETE FROM course_chapters WHERE tenant_id = ? AND id = ANY(?::text[])', 'demo', chapters.map((chapter) => chapter.id));
+  }
+});
+
+test('教师进度记录可编辑删除并实时影响学生章节进度', async () => {
+  const student = await loginUser('student@xszj.edu.cn', '123456', 'demo');
+  const teacher = await demoUser();
+  const course = await get(`SELECT c.id FROM courses c JOIN course_members cm ON cm.course_id = c.id
+    WHERE c.tenant_id = 'demo' AND cm.user_id = ? AND cm.role = 'student' LIMIT 1`, student.id);
+  const cls = await get(`SELECT c.id, c.name FROM class_members cm JOIN classes c
+    ON c.id = cm.class_id AND c.tenant_id = cm.tenant_id
+    WHERE cm.tenant_id = 'demo' AND cm.user_id = ? AND c.course_id = ? LIMIT 1`, student.id, course.id);
+  const chapter = await get(`SELECT id, title FROM course_chapters
+    WHERE tenant_id = 'demo' AND course_id = ? AND status = 'active' ORDER BY sort_order DESC, id DESC LIMIT 1`, course.id);
+  const eventId = `qa-progress-edit-${Date.now()}`;
+  await run(`INSERT INTO learning_events(id, tenant_id, course_id, user_id, type, chapter, payload_json, created_at)
+    VALUES (?, 'demo', ?, ?, 'progress', '', ?, ?)`, eventId, course.id, teacher.id,
+  JSON.stringify({ rows: [{ class: cls.name, chapter: chapter.title, status: '下次课' }] }), new Date().toISOString());
+  const chapterRow = async () => (await bootstrap(student)).studentHome.chapterProgress[course.id].find((row) => row.id === chapter.id);
+  try {
+    assert.equal((await chapterRow()).signals.classTaught, 0.5);
+    await updateRow('learning_events', eventId, teacher, {
+      payload: [{ class: cls.name, chapter: chapter.title, status: '已完成' }],
+    });
+    const updated = await chapterRow();
+    assert.equal(updated.signals.classTaught, 1);
+    assert.equal(updated.progressSource, 'teacher');
+    await deleteRow('learning_events', eventId, teacher);
+    assert.equal((await chapterRow()).signals.classTaught, undefined);
+    assert.equal(await get('SELECT id FROM learning_events WHERE id = ? AND tenant_id = ?', eventId, 'demo'), null);
+  } finally {
+    await run('DELETE FROM learning_events WHERE id = ? AND tenant_id = ?', eventId, 'demo');
   }
 });
 

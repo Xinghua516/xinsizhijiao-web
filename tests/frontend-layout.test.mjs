@@ -619,6 +619,11 @@ test('对话式进度历史使用可复用状态组件', () => {
   assert.ok(teacher.includes('class="progress-history-items"'));
   assert.ok(teacher.includes('${progressStatusBadge(x.status)}'));
   assert.doesNotMatch(teacher, /x\.class\+'：'\+x\.chapter/);
+  assert.ok(teacher.includes('function openProgressHistoryItem'));
+  assert.ok(teacher.includes('function saveProgressHistoryItem'));
+  assert.ok(teacher.includes('function deleteProgressHistoryItem'));
+  assert.ok(teacher.includes('progress-history-row'));
+  assert.match(workspace, /\.progress-edit-row\{[^}]*grid-template-columns/);
 });
 
 test('学习页、研学地图、考勤日历与学情图表完成交互改造', () => {

@@ -806,7 +806,13 @@ body.auth-mode #authRoot{display:block;padding:0}
 .analysis-metric-grid small{display:block;margin-block-start:4px;font-size:11px;line-height:1.5;color:var(--ink-3)}
 .analysis-metric-grid>div.is-empty b{color:var(--ink-3)}
 .student-analysis-result{margin-block-start:16px;padding-block-start:14px;border-block-start:1px solid var(--line)}
+.progress-edit-list{display:grid;gap:10px}
+.progress-edit-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--paper)}
+.progress-edit-row label{display:grid;gap:4px;min-inline-size:0;font-size:12px;color:var(--ink-3)}
+.progress-edit-row input,.progress-edit-row select{inline-size:100%;min-inline-size:0;min-block-size:34px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;font:inherit;font-size:13px;color:var(--ink)}
+.progress-edit-row .btn{min-block-size:34px;justify-self:start;white-space:nowrap}
 .progress-history-items{display:grid;gap:6px;margin-block-start:4px}
+.progress-history-row{cursor:pointer}
 .progress-history-item{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-inline-size:0}
 .progress-history-class{font-weight:600;color:var(--ink)}
 .progress-history-chapter{font-size:12px;color:var(--ink-2);min-inline-size:0;overflow-wrap:anywhere}
