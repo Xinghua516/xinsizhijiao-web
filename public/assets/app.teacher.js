@@ -279,8 +279,83 @@ function speechSupported(){return !!(window.SpeechRecognition||window.webkitSpee
 function setVoiceStatus(msg){const el=$('#voiceStatus');if(el)el.textContent=msg;}
 function updateVoiceBtn(recording){
   const btn=$('#voiceBtn');if(!btn)return;
-  btn.innerHTML=ico('mic')+(recording?' 停止录音':' 开始录音');
+  btn.innerHTML=ico('mic')+(recording?' 停止输入':' 语音输入');
   btn.classList.toggle('btn-recording',recording);
+}
+let voiceMeterStream=null,voiceMeterContext=null,voiceMeterAnalyser=null,voiceMeterFrame=0,voiceMeterToken=0,voiceRecognitionFailed=false;
+function drawVoiceWave(data){
+  const canvas=$('#voiceWave');if(!canvas)return;
+  const width=Math.max(1,canvas.clientWidth||96),height=Math.max(1,canvas.clientHeight||28);
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  const pixelWidth=Math.round(width*dpr),pixelHeight=Math.round(height*dpr);
+  if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight;}
+  const ctx=canvas.getContext('2d');if(!ctx)return;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,width,height);
+  const count=18,gap=2,barWidth=Math.max(2,(width-gap*(count-1))/count);
+  const values=[];
+  for(let i=0;i<count;i+=1){
+    if(!data?.length){values.push(0);continue;}
+    const from=Math.floor(Math.pow(i/count,1.5)*data.length);
+    const to=Math.max(from+1,Math.floor(Math.pow((i+1)/count,1.5)*data.length));
+    let sum=0;
+    for(let j=from;j<to&&j<data.length;j+=1)sum+=data[j];
+    values.push(Math.min(1,(sum/Math.max(1,to-from))/140));
+  }
+  ctx.fillStyle=getComputedStyle(canvas).color||'#a43b34';
+  for(let i=0;i<count;i+=1){
+    const level=values[i],barHeight=data?.length?Math.max(2,level*(height-4)):2;
+    const x=i*(barWidth+gap),y=(height-barHeight)/2,radius=Math.min(barWidth/2,2);
+    ctx.globalAlpha=data?.length?0.35+level*0.65:0.18;
+    ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(x,y,barWidth,barHeight,radius);else ctx.rect(x,y,barWidth,barHeight);
+    ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+function stopVoiceMeter(){
+  voiceMeterToken+=1;
+  if(voiceMeterFrame){cancelAnimationFrame(voiceMeterFrame);voiceMeterFrame=0;}
+  if(voiceMeterStream)voiceMeterStream.getTracks().forEach(track=>track.stop());
+  voiceMeterStream=null;voiceMeterAnalyser=null;
+  if(voiceMeterContext){voiceMeterContext.close().catch(()=>{});voiceMeterContext=null;}
+  const meter=$('#voiceMeter');
+  if(meter){meter.dataset.active='false';meter.setAttribute('aria-label','麦克风实时语音波形，未启动');}
+  drawVoiceWave(null);
+}
+async function startVoiceMeter(){
+  if(voiceMeterStream)return;
+  if(!navigator.mediaDevices?.getUserMedia){setVoiceStatus('当前浏览器不支持麦克风波形，请直接输入文字');return;}
+  const token=++voiceMeterToken;
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const AudioCtor=window.AudioContext||window.webkitAudioContext;
+    if(token!==voiceMeterToken||!AudioCtor){stream.getTracks().forEach(track=>track.stop());return;}
+    const context=new AudioCtor();
+    if(context.state==='suspended')await context.resume();
+    const analyser=context.createAnalyser();
+    analyser.fftSize=128;
+    analyser.smoothingTimeConstant=.72;
+    analyser.minDecibels=-90;
+    analyser.maxDecibels=-10;
+    context.createMediaStreamSource(stream).connect(analyser);
+    if(token!==voiceMeterToken){stream.getTracks().forEach(track=>track.stop());await context.close().catch(()=>{});return;}
+    voiceMeterStream=stream;voiceMeterContext=context;voiceMeterAnalyser=analyser;
+    const meter=$('#voiceMeter');
+    if(meter){meter.dataset.active='true';meter.setAttribute('aria-label','麦克风实时语音波形，正在采集');}
+    const data=new Uint8Array(analyser.frequencyBinCount);
+    const tick=()=>{
+      if(!voiceMeterAnalyser||token!==voiceMeterToken)return;
+      voiceMeterAnalyser.getByteFrequencyData(data);
+      drawVoiceWave(data);
+      voiceMeterFrame=requestAnimationFrame(tick);
+    };
+    cancelAnimationFrame(voiceMeterFrame);
+    tick();
+  }catch(error){
+    if(token===voiceMeterToken)stopVoiceMeter();
+    setVoiceStatus(error?.name==='NotAllowedError'?'麦克风权限被拒绝，无法显示实时波形':'麦克风波形启动失败：'+(error?.message||'请检查麦克风'));
+  }
 }
 function startVoiceRecord(){
   const ta=$('#voiceTranscript');
@@ -298,7 +373,7 @@ function startVoiceRecord(){
   voiceRecognition.continuous=true;
   voiceRecognition.interimResults=true;
   voiceRecognition.maxAlternatives=1;
-  voiceRecognition.onstart=function(){voiceRecording=true;updateVoiceBtn(true);setVoiceStatus('正在聆听…请说出本次课的班级、章节和进度');};
+  voiceRecognition.onstart=function(){voiceRecording=true;voiceRecognitionFailed=false;updateVoiceBtn(true);setVoiceStatus('正在聆听…请说出本次课的班级、章节和进度');void startVoiceMeter();};
   voiceRecognition.onresult=function(ev){
     let interim='';
     for(let i=ev.resultIndex;i<ev.results.length;i++){
@@ -311,13 +386,13 @@ function startVoiceRecord(){
   voiceRecognition.onerror=function(ev){
     const map={'not-allowed':'麦克风权限被拒绝，请在浏览器地址栏允许麦克风后重试','no-speech':'没有识别到语音，请靠近麦克风再试',network:'语音识别需要联网，请检查网络后重试'};
     const msg=map[ev.error]||('语音识别出错：'+ev.error);
-    setVoiceStatus(msg);toast(msg);
+    voiceRecognitionFailed=true;setVoiceStatus(msg);toast(msg);stopVoiceMeter();
   };
-  voiceRecognition.onend=function(){voiceRecording=false;updateVoiceBtn(false);setVoiceStatus('录音已停止，文字已填入输入框，可修改后点击「智能解析」');};
+  voiceRecognition.onend=function(){voiceRecording=false;updateVoiceBtn(false);stopVoiceMeter();if(!voiceRecognitionFailed)setVoiceStatus('语音输入已停止，文字已填入输入框，可修改后点击「智能解析」');};
   try{voiceRecognition.start();}
   catch(e){setVoiceStatus('无法启动录音：'+(e.message||'请重试'));}
 }
-function stopVoiceRecord(){if(voiceRecognition&&voiceRecording)voiceRecognition.stop();}
+function stopVoiceRecord(){if(voiceRecognition&&voiceRecording)voiceRecognition.stop();stopVoiceMeter();}
 function toggleVoiceRecord(){if(voiceRecording)stopVoiceRecord();else startVoiceRecord();}
 function goVoiceRecord(){
   if(state.page!=='t-class'){navigateTo('t-class');}
@@ -442,18 +517,19 @@ ${head('课程与班级','',`
     <div class="voice-composer">
       <textarea id="voiceTranscript" rows="4" placeholder="例如：某班今天讲完了中国式现代化的特征，下节课开始讲本质要求"></textarea>
       <div class="voice-composer-toolbar">
-        <button class="btn btn-ghost btn-sm" id="voiceBtn" onclick="toggleVoiceRecord()">${ico('mic')}开始录音</button>
+        <button class="btn btn-ghost btn-sm" id="voiceBtn" onclick="toggleVoiceRecord()">${ico('mic')}语音输入</button>
+        <div class="voice-meter" id="voiceMeter" data-active="false" role="img" aria-label="麦克风实时语音波形，未启动" title="麦克风实时语音波形"><canvas id="voiceWave" width="180" height="48" aria-hidden="true"></canvas></div>
         <span class="spacer"></span>
         <button class="btn btn-ghost btn-sm" onclick="analyzeVoiceTranscript()">${ico('spark')}智能解析</button>
         <button class="btn btn-primary btn-sm" onclick="saveProgressDraft()">${ico('check')}确认入库</button>
       </div>
-      <div class="voice-status" id="voiceStatus" role="status">点击话筒开始说话，识别文字会自动填入输入框；也可以直接输入。</div>
+      <div class="voice-status" id="voiceStatus" role="status">点击「语音输入」开始，右侧波形会随麦克风实时变化；也可以直接输入。</div>
     </div>
     <div id="progressParseBody"></div>
     <div id="progressHistory" class="voice-history"></div>
   </div></div>
 </div>`;};
-AFTER['t-class']=function(){ renderProgressDraft(); renderProgressHistory(); updateCourseCardMarquees(); };
+AFTER['t-class']=function(){ renderProgressDraft(); renderProgressHistory(); updateCourseCardMarquees(); if(!voiceRecording)drawVoiceWave(null); };
 
 function openPreviewStudents(trigger){
   const rows=(state.data.students||[]).map(s=>[s.n,s.c+' · 学号 '+s.s,'','']),panelId=inlineDisclosureId('preview-students','main');

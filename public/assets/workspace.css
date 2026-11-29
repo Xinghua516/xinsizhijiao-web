@@ -758,6 +758,12 @@ body.auth-mode #authRoot{display:block;padding:0}
 .voice-composer textarea:focus{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft);outline:none}
 .voice-composer-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .voice-composer-toolbar .spacer{flex:1 1 auto}
+.voice-meter{--voice-wave-color:var(--red);flex:0 0 auto;inline-size:112px;block-size:32px;display:flex;align-items:center;gap:6px;padding:2px 9px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--voice-wave-color);transition:border-color .16s var(--ease),box-shadow .16s var(--ease),background .16s var(--ease)}
+.voice-meter canvas{flex:1 1 auto;min-inline-size:0;block-size:100%;display:block}
+.voice-meter[data-active="true"]{border-color:var(--red);background:#fffdfc;box-shadow:0 0 0 3px var(--red-soft)}
+.voice-meter[data-active="true"]::before{content:'';flex:none;inline-size:6px;block-size:6px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px var(--red-soft);animation:voice-meter-pulse 1.1s ease-in-out infinite}
+@keyframes voice-meter-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.voice-meter[data-active="true"]::before{animation:none}}
 .voice-status{flex:0 0 auto;font-size:12px;line-height:1.55;color:var(--ink-3)}
 .voice-record-panel #progressParseBody,.voice-history{flex:0 0 auto}
 .voice-history{margin-block-start:4px}

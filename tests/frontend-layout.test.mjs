@@ -287,9 +287,15 @@ test('全站下拉、移动操作收纳与组件权重修正', () => {
   assert.match(workspace, /\.voice-status\{flex:0 0 auto/);
   assert.match(workspace, /\.voice-composer\{flex:1 0 auto/);
   assert.match(workspace, /\.voice-record-panel #progressParseBody,\.voice-history\{flex:0 0 auto\}/);
+  assert.match(workspace, /\.voice-meter\{[^}]*inline-size:112px/);
   assert.match(workspace, /\.work-crumb\{[^}]*align-items:baseline/);
   assert.doesNotMatch(workspace, /\.sidebar\{inset-block-start:0;block-size:100dvh/);
   assert.ok(teacher.includes('class="voice-composer"'));
+  assert.ok(teacher.includes('语音输入'));
+  assert.ok(teacher.includes('id="voiceWave"'));
+  assert.ok(teacher.includes('id="voiceMeter"'));
+  assert.ok(teacher.includes('async function startVoiceMeter()'));
+  assert.ok(teacher.includes('getUserMedia({audio:true})'));
   assert.ok(teacher.includes('class="card-menu"'));
   assert.ok(teacher.includes('class="panel clickable course-card"'));
   assert.match(workspace, /\.card-menu\{[^}]*position:relative/);

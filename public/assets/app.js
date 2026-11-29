@@ -516,6 +516,7 @@ function navigateTo(page,{fromHistory=false}={}){
   const changed=page!==state.page;
   closeWorkspaceNav();
   if(changed){
+    if(page!=='t-class'&&typeof stopVoiceRecord==='function')stopVoiceRecord();
     if(activeOverlay==='modal')closeModal(false);
     if(activeOverlay==='drawer')closeDrawer(false);
     overlayReturnFocus=null;
