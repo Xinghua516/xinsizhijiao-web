@@ -269,6 +269,12 @@ test('全站下拉、移动操作收纳与组件权重修正', () => {
   assert.match(workspace, /\.user-chip\{[^}]*background:var\(--card\)/);
   assert.match(workspace, /\.notification-badge\{[^}]*min-width:22px/);
   assert.match(workspace, /#notificationBtn>svg\{[^}]*inline-size:21px/);
+  assert.match(workspace, /\.notification-popups\{[^}]*position:fixed/);
+  assert.match(workspace, /@keyframes notification-pop-in/);
+  assert.ok(notifications.includes('function showPopup(item)'));
+  assert.ok(notifications.includes('setTimeout(()=>dismissPopup(card),8000)'));
+  assert.ok(notifications.includes('root.children.length>=3'));
+  assert.ok(notifications.includes('showPopup(item)'));
   assert.match(workspace, /\.ts-wrapper\.single \.ts-control::after/);
   assert.match(workspace, /\.ts-wrapper\.single \.ts-control::after\{[^}]*mask:url\("data:image\/svg\+xml/);
   assert.doesNotMatch(workspace, /\.ts-wrapper\.single \.ts-control::after\{[^}]*border-right/);

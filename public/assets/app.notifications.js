@@ -26,6 +26,53 @@ const NotificationStream=(()=>{
     badge();
   }
 
+  function popupRoot(){
+    let root=document.getElementById('notificationPopups');
+    if(!root){
+      root=document.createElement('div');
+      root.id='notificationPopups';
+      root.className='notification-popups';
+      root.setAttribute('aria-live','assertive');
+      root.setAttribute('aria-relevant','additions');
+      document.body.appendChild(root);
+    }
+    return root;
+  }
+  function dismissPopup(card){
+    if(!card||!card.isConnected)return;
+    clearTimeout(card._notificationTimer);
+    card.classList.add('is-leaving');
+    setTimeout(()=>card.remove(),180);
+  }
+  function showPopup(item){
+    if(!item?.id)return;
+    const root=popupRoot();
+    if(root.querySelector(`[data-notification-popup="${CSS.escape(String(item.id))}"]`))return;
+    while(root.children.length>=3)dismissPopup(root.firstElementChild);
+    const card=document.createElement('article');
+    card.className='notification-popup';
+    card.dataset.notificationPopup=item.id;
+    card.tabIndex=0;
+    const detail=String(item.detail||'').replace(/\s+/g,' ').trim();
+    card.innerHTML=`<div class="notification-popup-head"><span class="notification-popup-icon">${ico('bell')}</span><strong>${esc(item.title||'新消息')}</strong><button type="button" class="notification-popup-close" data-popup-close aria-label="关闭消息提醒">${ico('close')}</button></div>${detail?`<p>${esc(detail.length>140?`${detail.slice(0,140)}…`:detail)}</p>`:''}<div class="notification-popup-foot"><small>${esc(formatDateTime(item.created_at))}</small>${item.href?'<span>点击查看 →</span>':''}</div>`;
+    const schedule=()=>{clearTimeout(card._notificationTimer);card._notificationTimer=setTimeout(()=>dismissPopup(card),8000);};
+    card.querySelector('[data-popup-close]').addEventListener('click',event=>{event.stopPropagation();dismissPopup(card);});
+    card.addEventListener('mouseenter',()=>clearTimeout(card._notificationTimer));
+    card.addEventListener('mouseleave',schedule);
+    card.addEventListener('focusin',()=>clearTimeout(card._notificationTimer));
+    card.addEventListener('focusout',event=>{if(!card.contains(event.relatedTarget))schedule();});
+    card.addEventListener('click',async()=>{
+      dismissPopup(card);
+      try{
+        if(item.href)await openNotification(item.id);
+        else await readNotification(item.id,false);
+      }catch(error){toast(error.message||'打开消息失败');}
+    });
+    card.addEventListener('keydown',event=>{if(event.key==='Escape')dismissPopup(card);});
+    root.appendChild(card);
+    schedule();
+  }
+
   function centerOpen(){
     return activeOverlay==='modal'&&document.querySelector('#modalRoot .modal')?.getAttribute('aria-label')==='通知中心';
   }
@@ -53,19 +100,23 @@ const NotificationStream=(()=>{
     if(unread)state.notificationUnreadCount=Math.max(0,Number(state.notificationUnreadCount)||0)+1;
     badge();
     if(centerOpen())renderNotificationCenter();
-    if(unread)toast(item.title||'收到新通知');
+    if(unread)showPopup(item);
     invalidate(item);
   }
 
   async function refreshWorkspace(){
     if(!state.auth||state.loading)return;
     try{
+      const known=new Set((state.data.notifications||[]).map(item=>String(item.id)));
       const payload=await DB.loadAll();
       if(!state.auth)return;
       state.data=payload;
       state.notificationUnreadCount=Math.max(Number(payload.notificationUnreadCount)||0,
         (payload.notifications||[]).filter(item=>!item.read_at).length);
       merge(payload.notifications||[]);
+      for(const item of payload.notifications||[]){
+        if(!item.read_at&&!known.has(String(item.id)))showPopup(item);
+      }
       render();
       if(state.page==='admin-console'&&state.admin?.tab==='access-requests'&&typeof loadAdminAccessRequests==='function')void loadAdminAccessRequests();
     }catch(error){

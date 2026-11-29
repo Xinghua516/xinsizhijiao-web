@@ -379,6 +379,22 @@ tbody tr:hover td{background:var(--paper)}
 .modal-body,.drawer-body{font-size:14px}
 .modal-foot,.drawer-foot{border-color:var(--line-2)}
 .toast{border:1px solid rgba(255,255,255,.12);border-radius:var(--radius);font-size:13px}
+.notification-popups{position:fixed;z-index:190;inset-block-start:calc(var(--topbar-height,4rem) + 14px);inset-inline-end:16px;display:grid;gap:10px;inline-size:min(22.5rem,calc(100vw - 2rem));pointer-events:none}
+.notification-popup{pointer-events:auto;display:grid;gap:7px;padding:12px 14px;border:1px solid var(--line);border-inline-start:3px solid var(--red);border-radius:var(--radius);background:#fff;box-shadow:var(--shadow-lg);cursor:pointer;animation:notification-pop-in .2s var(--ease)}
+.notification-popup:hover{border-color:var(--line-strong);box-shadow:var(--shadow-float)}
+.notification-popup.is-leaving{animation:notification-pop-out .18s var(--ease) forwards;pointer-events:none}
+.notification-popup-head{display:flex;align-items:flex-start;gap:8px}
+.notification-popup-head strong{flex:1;min-inline-size:0;font-size:13.5px;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
+.notification-popup-icon{display:grid;place-items:center;inline-size:28px;block-size:28px;flex:none;border-radius:var(--radius-sm);background:var(--red-soft);color:var(--red)}
+.notification-popup-icon svg{inline-size:15px;block-size:15px}
+.notification-popup-close{display:grid;place-items:center;inline-size:24px;block-size:24px;flex:none;border:0;border-radius:var(--radius-xs);background:transparent;color:var(--ink-3);cursor:pointer}
+.notification-popup-close:hover{background:var(--well);color:var(--ink)}
+.notification-popup-close svg{inline-size:14px;block-size:14px}
+.notification-popup p{margin:0;font-size:12.5px;line-height:1.6;color:var(--ink-2);overflow-wrap:anywhere}
+.notification-popup-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--ink-3)}
+.notification-popup-foot span{flex:none;color:var(--red);font-weight:600}
+@keyframes notification-pop-in{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes notification-pop-out{to{opacity:0;transform:translateY(-6px)}}
 .loading-view{min-height:54vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--ink-3);font-size:13px}
 .loading-indicator{width:24px;height:24px;border:2px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:workspace-spin .8s linear infinite}
 @keyframes workspace-spin{to{transform:rotate(360deg)}}
