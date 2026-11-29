@@ -130,7 +130,17 @@ function parseAiJson(content) {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start < 0 || end <= start) throw new HttpError(502, 'AI 未返回有效学情分析', 'INVALID_ANALYSIS_RESPONSE');
-  return JSON.parse(text.slice(start, end + 1));
+  const raw = text.slice(start, end + 1);
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    try {
+      return JSON.parse(raw.replace(/,\s*([}\]])/g, '$1').replace(/[“”]/g, '"'));
+    } catch {
+      console.error('AI 学情分析 JSON 解析失败：', error.message, raw.slice(0, 1200));
+      throw new HttpError(502, 'AI 返回格式异常，请重试生成', 'INVALID_ANALYSIS_RESPONSE');
+    }
+  }
 }
 
 export async function generateStudentLearningAnalysis(user, courseId, studentId) {
@@ -146,10 +156,7 @@ export async function generateStudentLearningAnalysis(user, courseId, studentId)
   const reportText = context.report
     ? `已有关联调研报告：${context.report.reportTitle}；报告分析摘要：${context.report.summary}`
     : '该学生暂无本地调研报告分析，只能依据上述平台学习指标生成分析。';
-  const result = await aiComplete({
-    user, purpose: 'student-learning-analysis',
-    systemPrompt: '你是高校思政课教师。请根据给出的真实学习指标和报告摘要，分别生成课前、课中、课后三段式学情分析。只能使用已给出的事实，不得编造分数、行为或报告内容；某阶段没有数据时必须明确说明。输出严格 JSON，不要 Markdown。',
-    messages: [{ role: 'user', content: `学生：${context.student.name}（${context.student.studentNo}）
+  const promptContent = `学生：${context.student.name}（${context.student.studentNo}）
 班级：${context.student.className}
 
 真实考核指标：
@@ -157,17 +164,31 @@ ${metricText}
 
 ${reportText}
 
-请输出 JSON：
-{"tag":"不超过10个汉字的总体标签","summary":"120-180字，概括三段整体表现；不得虚构","stages":{"pre":{"summary":"60-100字，评价课前任务、课前问题与预习表现","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]},"in":{"summary":"60-100字，评价课堂出勤、课堂提问与参与情况","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]},"post":{"summary":"60-100字，评价作业提交、复核、补学与报告情况","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]}}}` }],
-    maxTokens: 2400, timeoutMs: 90000, effort: 'low',
-  });
-  const parsed = parseAiJson(result.content);
+请只输出一个合法 JSON 对象，不要 Markdown、解释或多余文字：
+{"tag":"不超过10个汉字的总体标签","summary":"120-180字，概括三段整体表现；不得虚构","stages":{"pre":{"summary":"60-100字，评价课前任务、课前问题与预习表现","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]},"in":{"summary":"60-100字，评价课堂出勤、课堂提问与参与情况","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]},"post":{"summary":"60-100字，评价作业提交、复核、补学与报告情况","strengths":["1-2条具体优势"],"suggestions":["1条具体建议"]}}}`;
   const stageKeys = ['pre', 'in', 'post'];
   const validStage = (stage) => stage && typeof stage.summary === 'string'
     && Array.isArray(stage.strengths) && Array.isArray(stage.suggestions);
-  if (!parsed.summary || !parsed.stages || !stageKeys.every((stage) => validStage(parsed.stages[stage]))) {
-    throw new HttpError(502, 'AI 学情分析缺少三段式字段', 'INVALID_ANALYSIS_RESPONSE');
+  let result = null;
+  let parsed = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      result = await aiComplete({
+        user, purpose: 'student-learning-analysis',
+        systemPrompt: '你是高校思政课教师。请根据给出的真实学习指标和报告摘要，分别生成课前、课中、课后三段式学情分析。只能使用已给出的事实，不得编造分数、行为或报告内容；某阶段没有数据时必须明确说明。输出严格 JSON，不要 Markdown。',
+        messages: [{ role: 'user', content: `${promptContent}${attempt ? '\n\n上一次输出不是合法 JSON。请重新输出完整、合法、可被 JSON.parse 解析的对象，所有字符串必须使用英文双引号并正确转义。' : ''}` }],
+        maxTokens: 4200, timeoutMs: 90000, effort: 'low',
+      });
+      parsed = parseAiJson(result.content);
+      if (!parsed.summary || !parsed.stages || !stageKeys.every((stage) => validStage(parsed.stages[stage]))) {
+        throw new HttpError(502, 'AI 学情分析缺少三段式字段', 'INVALID_ANALYSIS_RESPONSE');
+      }
+      break;
+    } catch (error) {
+      if (attempt >= 1 || error.code !== 'INVALID_ANALYSIS_RESPONSE') throw error;
+    }
   }
+  if (!parsed) throw new HttpError(502, 'AI 返回格式异常，请重试生成', 'INVALID_ANALYSIS_RESPONSE');
   const stages = Object.fromEntries(stageKeys.map((stage) => [stage, {
     summary: String(parsed.stages[stage].summary).trim(),
     strengths: parsed.stages[stage].strengths.map((item) => String(item).trim()).filter(Boolean).slice(0, 3),

@@ -130,11 +130,23 @@ test('学情分析使用真实出勤率并展示学生报告分析', () => {
   assert.ok(teacher.includes('analysis-student-option'));
   assert.ok(teacher.includes('function learningAnalysisGenerate()'));
   assert.ok(teacher.includes('/learning-analysis`'));
+  assert.ok(teacher.includes('timeoutMs:240000'));
+  assert.ok(teacher.includes("errorGenerate:false"));
+  assert.ok(teacher.includes("'重新生成'"));
   assert.ok(teacher.includes('analysis-stage-grid'));
   assert.ok(teacher.includes("stageLabels={pre:'课前',in:'课中',post:'课后'}"));
   assert.ok(workspace.includes('.analysis-stage-card'));
   assert.doesNotMatch(teacher, /份本地报告|指标来自考勤、课前任务、作业、补学与提问数据/);
   assert.ok(teacher.includes("learningAnalysisSelect('${esc(report.studentId)}',true)"));
+});
+
+test('学情分析 AI 返回异常时自动重试并暴露可重试错误', () => {
+  const source = readFileSync(new URL('../server/services/learning-analysis.mjs', import.meta.url), 'utf8');
+  assert.match(source, /for \(let attempt = 0; attempt < 2/);
+  assert.match(source, /maxTokens: 4200/);
+  assert.match(source, /INVALID_ANALYSIS_RESPONSE/);
+  assert.match(source, /返回格式异常，请重试生成/);
+  assert.match(source, /JSON\.parse\(raw\.replace/);
 });
 
 test('知识网络默认匹配搜索并可切换 AI 检索定位关键词', () => {
