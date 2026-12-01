@@ -50,6 +50,8 @@ export async function seedDatabase({ force = false } = {}) {
       VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
     demo.teacher.id, demo.tenant.id, demo.teacher.email, demo.teacher.name, demo.teacher.dept, hashPassword(demo.teacher.password), demo.teacher.roles.includes('admin') ? 'admin' : (demo.teacher.roles.includes('teacher') ? 'teacher' : 'student'));
     for (const role of demo.teacher.roles) await run('INSERT INTO user_roles(tenant_id, user_id, role) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', demo.tenant.id, demo.teacher.id, role);
+    await run(`INSERT INTO user_email_aliases(tenant_id, email, user_id) VALUES (?, ?, ?)
+      ON CONFLICT (tenant_id, email) DO NOTHING`, demo.tenant.id, 'teacher@sxzj.edu.cn', demo.teacher.id);
     await run(`INSERT INTO users(id, tenant_id, email, name, dept, password_hash, account_type)
       VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
     demo.admin.id, demo.tenant.id, demo.admin.email, demo.admin.name, demo.admin.dept, hashPassword(demo.admin.password), demo.admin.roles.includes('admin') ? 'admin' : (demo.admin.roles.includes('teacher') ? 'teacher' : 'student'));

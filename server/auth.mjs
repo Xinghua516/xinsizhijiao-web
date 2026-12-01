@@ -49,7 +49,12 @@ export async function publicUser(row) {
 }
 
 export async function findUserByEmail(tenantId, email) {
-  return await get('SELECT * FROM users WHERE tenant_id = ? AND lower(email) = lower(?)', tenantId, email);
+  const normalized = String(email || '').trim().toLowerCase();
+  const direct = await get('SELECT * FROM users WHERE tenant_id = ? AND lower(email) = lower(?)', tenantId, normalized);
+  if (direct) return direct;
+  return await get(`SELECT u.* FROM user_email_aliases a
+    JOIN users u ON u.id = a.user_id AND u.tenant_id = a.tenant_id
+    WHERE a.tenant_id = ? AND a.email = ?`, tenantId, normalized);
 }
 
 const SESSION_TOUCH_INTERVAL_MS = 30 * 1000;

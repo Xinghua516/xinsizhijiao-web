@@ -171,6 +171,20 @@ test('不同标签页会话令牌互相独立，退出一个不影响另一个',
   await destroySession(studentTab.token);
 });
 
+test('登录邮箱别名映射到同一教师账号', async () => {
+  const canonical = await loginUser('teacher@xszj.edu.cn', '123456', 'demo');
+  const alias = await loginUser('teacher@sxzj.edu.cn', '123456', 'demo');
+  assert.equal(alias.id, canonical.id);
+  assert.equal(alias.accountType, 'teacher');
+  assert.equal(alias.name, canonical.name);
+  const canonicalHome = await bootstrap(canonical);
+  const aliasHome = await bootstrap(alias);
+  assert.deepEqual(aliasHome.courses.map((course) => course.id), canonicalHome.courses.map((course) => course.id));
+  await assert.rejects(() => loginUser('teacher@sxzj.edu.cn', 'wrong-password', 'demo'),
+    (error) => error.status === 401);
+  assert.equal((await all("SELECT id FROM users WHERE tenant_id = 'demo' AND lower(email) = 'teacher@sxzj.edu.cn'")).length, 0);
+});
+
 test('bootstrap 返回动态业务数据与知识库', async () => {
   const user = await demoUser();
   const data = await bootstrap(user);
